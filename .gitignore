@@ -1,0 +1,6 @@
+tests/out/
+tests/demo
+*.o
+build/
+build-render/
+shots/
