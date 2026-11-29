@@ -72,6 +72,7 @@ target_sources(SuperGemein PRIVATE
     src/PluginEditor.cpp
     src/Art.cpp
     src/Render.cpp
+    src/Toggle.cpp
     dsp/gemein.c
     dsp/params.c
     dsp/params_data.c

@@ -37,7 +37,7 @@ juce::Font Fonts::display(float h) const { return juce::Font(juce::FontOptions(m
 UiResources::UiResources() {}
 UiResources::~UiResources()
 {
-    Fonts::release(); sg_art::releaseCaches(); sg_art::releaseRendered();
+    Fonts::release(); sg_art::releaseCaches(); sg_art::releaseRendered(); sg_art::releaseToggles();
 }
 
 /* the print: a slightly condensed grotesk, as the panel's (a hair off its place, its ink a little uneven) */
@@ -202,17 +202,12 @@ void Fader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetai
 Toggle::Toggle(Panel &p, std::function<int()> t, int n, bool v) : Control(p, std::move(t), {}), positions(n), vertical(v) {}
 void Toggle::paint(juce::Graphics &g)
 {
+    /* the traced chrome switch: washer, hex nut, threaded bushing, the lever thrown */
     auto b = getLocalBounds().toFloat();
     int v = spring ? 1 + sprung : (int)std::lround(value());
     int pos = spring ? v : positions - 1 - juce::jlimit(0, positions - 1, v);
-    const auto variant = (juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663);
-    auto hb = vertical ? juce::Rectangle<float>(15.0f, 33.0f).withCentre(b.getCentre()) : juce::Rectangle<float>(33.0f, 15.0f).withCentre(b.getCentre());
-    sg_art::toggleHousing(g, hb, vertical, variant);
-    const float len = 13.5f;
-    float t = positions == 1 ? 0.0f : (float)pos / (float)(positions - 1) * 2.0f - 1.0f;   /* -1 .. 1 */
-    juce::Point<float> tilt = vertical ? juce::Point<float>(0.03f, t * 0.95f) : juce::Point<float>(t * 0.95f, -0.08f);
-    if (positions == 3 && pos == 1) tilt = { 0.04f, -0.16f };
-    sg_art::toggleBat(g, b.getCentre(), tilt, len, variant);
+    const int variant = (int)(((juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663)) % 3u);
+    sg_art::toggleTraced(g, b.getCentre(), 1.3f, pos, positions, variant, !vertical);
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
@@ -688,12 +683,12 @@ Toggle *Panel::toggle(std::function<int()> t, float x, float y, int n, bool vert
     x = p.x; y = p.y;
     auto *tg = new Toggle(*this, std::move(t), n, vertical);
     owned.emplace_back(tg); addAndMakeVisible(tg); controls.push_back(tg); toggles.push_back(tg);
-    if (vertical) tg->setBounds((int)x - 14, (int)y - 26, 28, 52);
-    else tg->setBounds((int)x - 26, (int)y - 14, 52, 28);
+    if (vertical) tg->setBounds((int)x - 26, (int)y - 36, 52, 72);
+    else tg->setBounds((int)x - 36, (int)y - 26, 72, 52);
     for (int i = 0; i < (int)names.size(); i++) {
         float yy = n == 3 ? y - 14.0f + 14.0f * (float)i : y - 9.0f + 18.0f * (float)i;
-        if (names[(size_t)i].startsWith("~")) texts.push_back({ { x + 21.0f, yy }, names[(size_t)i], 8.0f, 3, slate ? 1 : 0 });
-        else rawText(x + 13.0f, yy, names[(size_t)i], 7.5f, 0, slate ? 1 : 0);
+        if (names[(size_t)i].startsWith("~")) texts.push_back({ { x + 26.0f, yy }, names[(size_t)i], 8.0f, 3, slate ? 1 : 0 });
+        else rawText(x + 17.0f, yy, names[(size_t)i], 7.5f, 0, slate ? 1 : 0);
     }
     return tg;
 }
@@ -1449,8 +1444,8 @@ std::vector<std::pair<juce::Rectangle<float>, juce::String>> Panel::controlBoxes
         auto t = f->track().translated((float)f->getX(), (float)f->getY());
         v.push_back({ f->horizontal ? t.expanded(11.0f, 15.0f) : t.expanded(15.0f, 11.0f), "fader " + f->label });
     }
-    for (auto *t : toggles) v.push_back({ t->vertical ? juce::Rectangle<float>(15.0f, 33.0f).withCentre(t->getBounds().toFloat().getCentre())
-                                                     : juce::Rectangle<float>(33.0f, 15.0f).withCentre(t->getBounds().toFloat().getCentre()), "toggle" });
+    for (auto *t : toggles) v.push_back({ t->vertical ? juce::Rectangle<float>(20.0f, 34.0f).withCentre(t->getBounds().toFloat().getCentre())
+                                                     : juce::Rectangle<float>(34.0f, 20.0f).withCentre(t->getBounds().toFloat().getCentre()), "toggle" });
     for (auto *b : buttons) v.push_back({ b->getBounds().toFloat().reduced(5.0f), "button " + b->label });
     if (encoder) v.push_back({ juce::Rectangle<float>(40.0f, 40.0f).withCentre(encoder->getBounds().toFloat().getCentre()), "encoder" });
     v.push_back({ display.getBounds().toFloat(), "display" });
