@@ -70,6 +70,20 @@ static juce::File settingsFile()
 {
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("settings.xml");
 }
+bool SgProcessor::lastHQ()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return xml->getBoolAttribute("hqGraphics", true);
+    return true;
+}
+void SgProcessor::rememberHQ(bool hq)
+{
+    juce::XmlElement xml("SUPERGEMEIN");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("hqGraphics", hq);
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
 float SgProcessor::lastScale()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))

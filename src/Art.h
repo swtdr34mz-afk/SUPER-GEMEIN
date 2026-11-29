@@ -30,6 +30,10 @@ void coatFace(juce::Graphics &g, juce::Rectangle<float> r, float sc);
 void coatPatches(juce::Graphics &g, juce::Rectangle<float> r);      /* (the coat thicker and thinner: under the print) */
 void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r);
 void releaseRendered();
+/* the rendering's quality: HQ (every knob, cap and button its own; four samples a pixel; the lamp a broad soft box)
+ * or SQ (a few of each shared; one sample; a smaller lamp): for slower computers */
+void setHQ(bool hq);
+bool isHQ();
 /* a bat toggle traced in light (HEXENKESSEL's): c its centre, size its scale (1: 40 x 54 units), position 0 the lever
  * up (or left), one of three variants */
 void toggleTraced(juce::Graphics &g, juce::Point<float> c, float size, int position, int positions, int variant, bool horizontal);

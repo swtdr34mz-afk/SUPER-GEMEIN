@@ -32,6 +32,8 @@ jeder Hälfte ist es wie am Gerät: **oben die UPPER-Schicht (weiß), darunter d
 Namen der Sektionen. Die Leiste des Geräts steht rechts in einer Spalte. Sie gilt für die Schicht, die die Tasten
 **LAYER UPPER / LOWER** wählen. Fenster, Lautstärke und CHORUS sind oben, Bender und Ribbon unten. So passt das Panel
 auch auf kleine Bildschirme. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
+**GRAPHICS HQ / SQ** (oben neben DETUNE): HQ zeichnet jedes Bauteil einzeln und am feinsten, SQ ist leichter für
+langsamere Rechner. Die Wahl wird gemerkt.
 
 - **KEYBOARD:** SINGLE (die gewählte Schicht allein, 20 Stimmen), DUAL (beide übereinander), SPLIT (ab dem Splitpunkt
   UPPER, darunter LOWER). SPLIT noch einmal drücken und eine Taste spielen: das ist der neue Splitpunkt.

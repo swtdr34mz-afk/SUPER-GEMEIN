@@ -23,6 +23,7 @@ int main(int argc, char **argv)
         double tProc = msSince(t0);
         t0 = std::chrono::steady_clock::now();
         SgEditor ed(proc);
+        if (std::getenv("SG_SQ") != nullptr) sg_art::setHQ(false);   /* (the lighter graphics) */
         double tEd = msSince(t0); t0 = std::chrono::steady_clock::now();
         auto &panel = ed.getPanel();
         panel.setTransform({});

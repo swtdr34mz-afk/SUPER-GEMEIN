@@ -627,6 +627,7 @@ Panel::Panel(SgProcessor &p) : proc(p)
         { { 0, 560, 400, 116 }, 40, 1324, 1, 264 },               /* OCTAVE, PORTAMENTO */
         { { 0, 936, 400, 104 }, 92, 40, 1, -96 },                 /* the bender */
     };
+    sg_art::setHQ(SgProcessor::lastHQ());
     build();
     proc.keyboardState.addListener(this);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
@@ -850,6 +851,23 @@ void Panel::build()
         rawText(1166, 88, "DETUNE", 9.5f);
         rawText(1166, 103, "PERF DETUNE", 7.0f, 1, 2);
         played.push_back({ 1018, 46 });
+    }
+    {   /* the graphics' quality: HQ (every part its own, finest) or SQ (lighter, for slower computers); remembered */
+        auto *q = button(false, "GRAPHICS", 1238, 46, [this] {
+            bool hq = !sg_art::isHQ();
+            sg_art::setHQ(hq);
+            SgProcessor::rememberHQ(hq);
+            sg_art::releaseRendered();
+            background = juce::Image();
+            backgroundScale = 0.0f;
+            message(hq ? "GRAPHICS: HQ (FINEST)" : "GRAPHICS: SQ (LIGHTER)");
+            repaint();
+        }, 26, 30);
+        q->leds = 2;
+        q->led1 = [] { return sg_art::isHQ() ? 1.0f : 0.0f; };
+        q->led2 = [] { return sg_art::isHQ() ? 0.0f : 1.0f; };
+        rawText(1238, 16, "GRAPHICS", 7.0f);
+        rawText(1238, 78, "HQ / SQ", 7.0f);
     }
 
     /* ------------------------------------------------------------------- the strip --- */

@@ -87,6 +87,8 @@ struct KnobShape {
 /* plain pointers, freed with the last window (never function statics: the host may unload the DLL under its loader lock) */
 struct Store {
     std::map<int, juce::Image> coat;
+    juce::Image patches;
+    juce::Rectangle<float> patchesFor;
     std::map<juce::int64, juce::Image> knobs, caps, buttons;
 };
 Store *store = nullptr;
@@ -136,6 +138,9 @@ juce::Image makeCoat(float sc)
 } // namespace
 
 void releaseRendered() { delete store; store = nullptr; }
+static std::atomic<bool> hqMode{ true };
+void setHQ(bool hq) { hqMode.store(hq); }
+bool isHQ() { return hqMode.load(); }
 
 /* ------------------------------------------------------------------------------------ the coat --- */
 void coatFace(juce::Graphics &g, juce::Rectangle<float> r, float sc)
@@ -155,15 +160,27 @@ void coatFace(juce::Graphics &g, juce::Rectangle<float> r, float sc)
 void coatPatches(juce::Graphics &g, juce::Rectangle<float> r)
 {
     using namespace juce;
-    /* the coat thicker and thinner in soft patches: a hair warmer, a hair greyer */
-    Random rnd(1923);
-    for (int i = 0; i < (int)(r.getWidth() * r.getHeight() / 9000.0f); i++) {
-        float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();
-        float s = 40.0f + rnd.nextFloat() * 180.0f;
-        Colour c = rnd.nextFloat() < 0.5f ? Colour(0xfffbf8f0) : Colour(0xffc9c6bd);
-        g.setGradientFill(ColourGradient(c.withAlpha(0.09f), x, y, c.withAlpha(0.0f), x + s, y, true));
-        g.fillEllipse(x - s, y - s, s * 2.0f, s * 2.0f);
+    /* the coat thicker and thinner in soft patches: a hair warmer, a hair greyer. Soft as they are, painted once
+       small and laid over stretched (the same at every size, a fraction of the work) */
+    auto &st = get();
+    const float q = 0.25f;
+    if (!st.patches.isValid() || st.patchesFor != r) {
+        Image im(Image::ARGB, jmax(1, (int)std::ceil(r.getWidth() * q)), jmax(1, (int)std::ceil(r.getHeight() * q)), true);
+        Graphics pg(im);
+        pg.addTransform(AffineTransform::translation(-r.getX(), -r.getY()).scaled(q));
+        Random rnd(1923);
+        for (int i = 0; i < (int)(r.getWidth() * r.getHeight() / 9000.0f); i++) {
+            float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight();
+            float s = 40.0f + rnd.nextFloat() * 180.0f;
+            Colour c = rnd.nextFloat() < 0.5f ? Colour(0xfffbf8f0) : Colour(0xffc9c6bd);
+            pg.setGradientFill(ColourGradient(c.withAlpha(0.09f), x, y, c.withAlpha(0.0f), x + s, y, true));
+            pg.fillEllipse(x - s, y - s, s * 2.0f, s * 2.0f);
+        }
+        st.patches = im;
+        st.patchesFor = r;
     }
+    g.setOpacity(1.0f);
+    g.drawImage(st.patches, r, RectanglePlacement::stretchToFit);
 }
 
 void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r)
@@ -393,15 +410,16 @@ const V3 LAMPS[5] = { nrm({ LX * 0.62f, LY * 0.62f, 0.78f }), nrm({ LX * 0.62f +
                       nrm({ LX * 0.62f - 0.09f, LY * 0.62f, 0.78f }), nrm({ LX * 0.62f, LY * 0.62f + 0.09f, 0.78f }),
                       nrm({ LX * 0.62f, LY * 0.62f - 0.09f, 0.78f }) };
 /* the panel under a solid (heights h(x, y)): how much of the lamp it sees, and how close the solid stands */
-template <typename HF> float panelShade(HF &&h, float x, float y, float Hmax, float reach)
+template <typename HF> float panelShade(HF &&h, float x, float y, float Hmax, float reach, int nl)
 {
     float lit = 0.0f;
-    for (auto &L : LAMPS) {
+    for (int li = 0; li < nl; li++) {
+        const V3 &L = LAMPS[li];
         bool hit = false;
         const float k = 1.0f / L.z, step = Hmax / 9.0f;
         for (float z = step * 0.5f; z <= Hmax; z += step)
             if (h(x + L.x * k * z, y + L.y * k * z) > z) { hit = true; break; }
-        lit += hit ? 0.0f : 0.2f;
+        lit += hit ? 0.0f : 1.0f / (float)nl;
     }
     /* the contact: the dark seam right round its foot, fading over a short reach */
     float near = 0.0f;
@@ -442,6 +460,9 @@ static juce::Point<float> knobTop(juce::Rectangle<float> r)
 void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
 {
     using namespace juce;
+    const bool hq = isHQ();
+    const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
+    if (!hq) seed = seed % 6;                                  /* (SQ: six of each size and plastic, shared) */
     Random rnd(seed * 7919 + 13);
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const float d = jmin(r.getWidth(), r.getHeight());
@@ -451,7 +472,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const float S = d * 1.5f;                                  /* (the picture: the knob and its shadow) */
     const int W = (int)std::ceil(S * sc);
     auto &made = get().knobs;
-    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
+    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 31 + (int)tone);
@@ -478,9 +499,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
                     float cov = 0.0f, sh = 0.0f;
-                    for (int sub = 0; sub < 4; sub++) {
-                        float sx = (float)px + 0.25f + 0.5f * (float)(sub & 1) - cx;
-                        float sy = (float)py + 0.25f + 0.5f * (float)(sub >> 1) - cy;
+                    for (int sub = 0; sub < NS; sub++) {
+                        float sx = (float)px + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) & 1)) - cx;
+                        float sy = (float)py + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) >> 1)) - cy;
                         bool hit = false;
                         float z = Hp, zPrev = Hp;
                         if (sx * sx + (sy + Hp * VIEW_TAN * 0.5f) * (sy + Hp * VIEW_TAN * 0.5f) <= (Rp + Hp * VIEW_TAN) * (Rp + Hp * VIEW_TAN) + 4.0f)
@@ -491,7 +512,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             }
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
-                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) sh += panelShade(hfun, sx, sy, Hp, Rp * 0.16f);
+                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) sh += panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
                             continue;
                         }
                         float lo = z, hi = zPrev;
@@ -557,7 +578,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                         cov += 1.0f;
                     }
                     V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
-                    float a = cov / 4.0f, shA = sh / 4.0f;
+                    float a = cov / (float)NS, shA = sh / (float)NS;
                     if (a <= 0.0f && shA < 0.003f) continue;
                     *(juce::PixelARGB *)bd.getPixelPointer(px, py) = px4(col, a, shA);
                 }
@@ -619,14 +640,18 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
 void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float height, Tone tone)
 {
     using namespace juce;
-    Random rnd(seed * 977 + 31);
+    const bool hq = isHQ();
+    const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
+    const int dustSeed = seed;
+    if (!hq) seed = seed % 8;
+    Random rnd(dustSeed * 977 + 31);
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const float hw = cap.getWidth() * 0.5f * sc, hh = cap.getHeight() * 0.5f * sc, Hp = height * sc;
     const float pad = 7.0f * sc;
     const int W = (int)std::ceil(hw * 2.0f + pad * 2.0f), Hh = (int)std::ceil(hh * 2.0f + pad * 2.0f + Hp * VIEW_TAN);
     const bool light = tone == WHITE || tone == CYAN;
     auto &made = get().caps;
-    const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)tone << 28) | (juce::int64)(seed & 0xfffffff);
+    const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)tone << 28) | ((juce::int64)hq << 27) | (juce::int64)(seed & 0x7ffffff);
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 313 + (int)tone * 7 + 5);
@@ -678,9 +703,9 @@ void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
                     float cov = 0.0f, sh = 0.0f;
-                    for (int sub = 0; sub < 4; sub++) {
-                        float sx = (float)px + 0.25f + 0.5f * (float)(sub & 1) - cx;
-                        float sy = (float)py + 0.25f + 0.5f * (float)(sub >> 1) - cy;
+                    for (int sub = 0; sub < NS; sub++) {
+                        float sx = (float)px + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) & 1)) - cx;
+                        float sy = (float)py + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) >> 1)) - cy;
                         float zPrev = Hp, z = Hp;
                         bool hit = false;
                         for (int i = 1; i <= steps; i++) {
@@ -688,7 +713,7 @@ void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float
                             if (hf(sx, sy + z * VIEW_TAN, nullptr) >= z) { hit = true; break; }
                             zPrev = z;
                         }
-                        if (!hit || z <= 0.0f) { sh += panelShade(hplain, sx, sy, Hp, 1.6f * sc); continue; }
+                        if (!hit || z <= 0.0f) { sh += panelShade(hplain, sx, sy, Hp, 1.6f * sc, NL); continue; }
                         float lo = z, hi = zPrev;
                         for (int t = 0; t < 7; t++) {
                             float m = 0.5f * (lo + hi);
@@ -721,7 +746,7 @@ void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float
                         cov += 1.0f;
                     }
                     V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
-                    float a = cov / 4.0f, shA = sh / 4.0f;
+                    float a = cov / (float)NS, shA = sh / (float)NS;
                     if (a <= 0.0f && shA < 0.003f) continue;
                     *(juce::PixelARGB *)bd.getPixelPointer(px, py) = px4(col, a, shA);
                 }
@@ -747,12 +772,15 @@ void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float
 void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, bool dark, bool down, int seed)
 {
     using namespace juce;
+    const bool hq = isHQ();
+    const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2);
+    if (!hq) seed = seed % 8;
     const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const float m = 6.0f;
     const int W = (int)std::ceil((r.getWidth() + 2 * m) * sc), Hh = (int)std::ceil((r.getHeight() + 2 * m) * sc);
     auto &made = get().buttons;
     const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)(dark ? 2 : 0) << 29) | ((juce::int64)(down ? 1 : 0) << 28)
-                            | (juce::int64)(seed & 0xfffffff);
+                            | ((juce::int64)hq << 27) | (juce::int64)(seed & 0x7ffffff);
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 7 + 11);
@@ -779,8 +807,9 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, bool dark, bool dow
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
                     float cov = 0.0f, sh = 0.0f;
-                    for (int sub = 0; sub < 4; sub++) {
-                        float x = (float)px + 0.25f + 0.5f * (float)(sub & 1) - cx, y = (float)py + 0.25f + 0.5f * (float)(sub >> 1) - cy + sink * 0.3f;
+                    for (int sub = 0; sub < NS; sub++) {
+                        float x = (float)px + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) & 1)) - cx;
+                        float y = (float)py + (NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) >> 1)) - cy + sink * 0.3f;
                         float dd = box(x, y, hw, hh, rad);
                         if (dd > 0.0f) {
                             /* the gap in the panel round it, the lamp's soft shadow (down and right), the room's */
@@ -823,7 +852,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, bool dark, bool dow
                         cov += 1.0f;
                     }
                     V3 col = cov > 0.0f ? V3{ acc.x / cov, acc.y / cov, acc.z / cov } : V3{ 0, 0, 0 };
-                    float a = cov / 4.0f, shA = sh / 4.0f;
+                    float a = cov / (float)NS, shA = sh / (float)NS;
                     if (a <= 0.0f && shA < 0.003f) continue;
                     *(juce::PixelARGB *)bd.getPixelPointer(px, py) = px4(col, a, shA);
                 }

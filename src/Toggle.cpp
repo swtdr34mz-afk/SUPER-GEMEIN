@@ -6,6 +6,10 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include <atomic>
+#include <functional>
+#include <thread>
+#include <vector>
 
 namespace sg_art {
 namespace {
@@ -180,13 +184,18 @@ juce::Image renderToggleImage(float sc, int position, int positions, int variant
     const V3 rd = norm3({0.0f, -0.5f, -1.0f});
     const float ZT = 24.0f;
     const V3 Ldir = norm3({-0.4f, -0.5f, 1.25f});      /* (the shadows: from the key light, its broad box higher up) */
-    for (int y = 0; y < SH; ++y)
+    /* rows on all the cores; HQ four samples a pixel, SQ (at a fine density) one */
+    const int N = sg_art::isHQ() || sc < 1.5f ? 2 : 1;
+    const float o0 = N == 2 ? 0.25f : 0.5f;
+    std::atomic<int> nextRow{ 0 };
+    auto work = [&] {
+    for (int y; (y = nextRow.fetch_add(1)) < SH;)
         for (int x = 0; x < SW; ++x) {
             float accR = 0, accG = 0, accB = 0, cov = 0, shA = 0;
-            for (int sy = 0; sy < 2; ++sy)
-                for (int sx = 0; sx < 2; ++sx) {
-                    float px = ((float)x + 0.25f + 0.5f * (float)sx) / sc - WU * 0.5f;
-                    float py = ((float)y + 0.25f + 0.5f * (float)sy) / sc - HU * 0.5f + 5.0f;
+            for (int sy = 0; sy < N; ++sy)
+                for (int sx = 0; sx < N; ++sx) {
+                    float px = ((float)x + o0 + 0.5f * (float)sx) / sc - WU * 0.5f;
+                    float py = ((float)y + o0 + 0.5f * (float)sy) / sc - HU * 0.5f + 5.0f;
                     /* the ray: through the panel point (px, py) at z = 0, from above it along rd */
                     V3 ro = v3(px, py + rd.y / rd.z * ZT, ZT);
                     float t = 0.0f;
@@ -261,13 +270,19 @@ juce::Image renderToggleImage(float sc, int position, int positions, int variant
                     accB += tone(c.z) * 1.18f;
                     cov += 1.0f;
                 }
-            float covA = cov / 4.0f, sa = shA / 4.0f;
+            float covA = cov / (float)(N * N), sa = shA / (float)(N * N);
             if (cov > 0.0f) {
                 float a = covA + sa * (1.0f - covA), k = a > 0.0f ? covA / a : 0.0f;
                 put(bd, x, y, accR / cov * k, accG / cov * k, accB / cov * k, a);
             } else if (sa > 0.003f)
                 put(bd, x, y, 0.06f, 0.045f, 0.02f, sa);
         }
+    };
+    unsigned nt = juce::jlimit(1u, 12u, std::thread::hardware_concurrency());
+    std::vector<std::thread> pool;
+    for (unsigned i = 1; i < nt; i++) pool.emplace_back(work);
+    work();
+    for (auto &t : pool) t.join();
     return img;
 }
 
@@ -281,7 +296,7 @@ void toggleTraced(juce::Graphics &g, juce::Point<float> c, float size, int posit
 {
     if (toggles == nullptr) toggles = new std::map<std::tuple<int, int, int, int>, juce::Image>();
     const float sc = juce::jlimit(1.0f, 7.2f, g.getInternalContext().getPhysicalPixelScaleFactor() * size);
-    auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
+    auto key = std::make_tuple((int)std::lround(sc * 20.0f) * 2 + (isHQ() ? 1 : 0), position, positions, variant);
     auto it = toggles->find(key);
     if (it == toggles->end()) it = toggles->emplace(key, renderToggleImage(sc, position, positions, variant, juce::Colour(0xffe9e7e1))).first;
     juce::Graphics::ScopedSaveState ss(g);

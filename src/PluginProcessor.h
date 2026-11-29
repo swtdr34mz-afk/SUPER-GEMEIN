@@ -67,6 +67,8 @@ public:
     std::atomic<float> uiScale{0.62f};       /* the window's size (the panel's scale), saved with the project */
     static float lastScale();
     static void rememberScale(float s);
+    static bool lastHQ();                    /* the panel's graphics: HQ (every part its own, finer) or SQ (lighter) */
+    static void rememberHQ(bool hq);
     juce::MidiKeyboardState keyboardState;
     /* the panel's bender (sideways, pushed up) and ribbon */
     std::atomic<float> uiBend{0.0f}, uiPush{0.0f}, uiRibbonPos{0.0f};
