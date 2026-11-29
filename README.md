@@ -26,8 +26,12 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 ## Bedienung
 
-Wie am Super Gemini: **die obere Reihe (weiß) ist die UPPER-Schicht, die zweite Reihe (rot) die LOWER-Schicht.** Die
-Leiste darunter gilt für die Schicht, die die Tasten **LAYER UPPER / LOWER** wählen.
+**Die Desktop-Ansicht (ohne Tasten):** Jede Schicht-Reihe des Super Gemini ist in zwei Hälften geteilt. Oben die
+Oszillator-Seite (LFO 1, DDS MODULATOR, OSCILLATORS, MIXER), darunter die Filter-Seite (VCF, VCA, ENVELOPES, DLY). In
+jeder Hälfte ist es wie am Gerät: **oben die UPPER-Schicht (weiß), darunter die LOWER-Schicht (cyan)**, dazwischen die
+Namen der Sektionen. Die Leiste des Geräts steht rechts in einer Spalte. Sie gilt für die Schicht, die die Tasten
+**LAYER UPPER / LOWER** wählen. Fenster, Lautstärke und CHORUS sind oben, Bender und Ribbon unten. So passt das Panel
+auch auf kleine Bildschirme. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
 
 - **KEYBOARD:** SINGLE (die gewählte Schicht allein, 20 Stimmen), DUAL (beide übereinander), SPLIT (ab dem Splitpunkt
   UPPER, darunter LOWER). SPLIT noch einmal drücken und eine Taste spielen: das ist der neue Splitpunkt.
@@ -52,7 +56,7 @@ Leiste darunter gilt für die Schicht, die die Tasten **LAYER UPPER / LOWER** w�
 - **Das Fenster oben links:** die Performance und was zuletzt bewegt wurde. Klick darauf: alle Performances nach Bänken,
   **SAVE PERFORMANCE…** (eigene Presets in Dokumente/SUPER GEMEIN/Presets) und die Qualität (ECO, HIGH, ULTRA).
   PREV / NEXT darunter.
-- **Spielen:** die Tasten unten, der **Bender** (seitlich: Tonhöhe und Filter mit den Fadern DDS / VCF, nach oben
+- **Spielen:** MIDI aus der DAW oder vom Keyboard, der **Bender** (seitlich: Tonhöhe und Filter mit den Fadern DDS / VCF, nach oben
   schieben: LFO 2), das **Ribbon** (biegt gehaltene Töne von da, wo der Finger aufsetzt). Die Schalter UPPER / LOWER /
   BOTH neben PORTAMENTO und unter DEST wählen, für welche Schicht diese Regler gelten.
 - **Regler:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick:** das Menü der DAW für diesen
@@ -60,7 +64,7 @@ Leiste darunter gilt für die Schicht, die die Tasten **LAYER UPPER / LOWER** w�
   **CC 69** ist DELAY FREEZE, Poly-Aftertouch wird verstanden.
 
 **Section zoom:** click a section's name (LFO 1, DDS MODULATOR, OSCILLATORS, VCF, VCA, ENVELOPES, ARPEGGIATOR /
-SEQUENCER, LFO 2) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its
+SEQUENCER, MOD ASSIGN, LFO 2) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its
 name again brings the whole panel back.
 
 ## Building

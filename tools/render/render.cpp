@@ -15,6 +15,7 @@ int main(int argc, char **argv)
     int preset = argc > 2 ? juce::String(argv[2]).getIntValue() : 0;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
     bool shift = argc > 4 && juce::String(argv[4]) == "shift";
+    int overlaps = 0;
     {
         auto t0 = std::chrono::steady_clock::now();
         SgProcessor proc;
@@ -27,6 +28,24 @@ int main(int argc, char **argv)
         panel.setTransform({});
         panel.shift = shift;
         if (argc > 5) proc.setValue(P_LAYER, juce::String(argv[5]).getFloatValue());
+        {   /* the check: no print on print, no print on a control, no control on a control */
+            auto pb = panel.printBoxes(), cb = panel.controlBoxes();
+            int n = 0;
+            auto hit = [&](const juce::Rectangle<float> &a, const juce::Rectangle<float> &b) { auto i = a.getIntersection(b); return i.getWidth() > 0.8f && i.getHeight() > 0.8f; };
+            for (size_t i = 0; i < pb.size(); i++)
+                for (size_t j = i + 1; j < pb.size(); j++)
+                    if (hit(pb[i].first, pb[j].first)) { n++; std::cout << "overlap: print '" << pb[i].second << "' " << pb[i].first.toString() << " / print '" << pb[j].second << "' " << pb[j].first.toString() << "\n"; }
+            for (auto &p : pb)
+                for (auto &c : cb)
+                    if (hit(p.first, c.first)) { n++; std::cout << "overlap: print '" << p.second << "' " << p.first.toString() << " / " << c.second << " " << c.first.toString() << "\n"; }
+            for (size_t i = 0; i < cb.size(); i++)
+                for (size_t j = i + 1; j < cb.size(); j++)
+                    if (hit(cb[i].first, cb[j].first)) { n++; std::cout << "overlap: " << cb[i].second << " / " << cb[j].second << " " << cb[i].first.toString() << "\n"; }
+            for (auto &p : pb)
+                if (!juce::Rectangle<float>(4, 4, (float)sg_ui::Panel::W - 8, (float)sg_ui::Panel::H - 8).contains(p.first)) { n++; std::cout << "off the panel: '" << p.second << "'\n"; }
+            std::cout << "overlaps: " << n << "\n";
+            overlaps = n;
+        }
         auto img = panel.createComponentSnapshot(panel.getLocalBounds(), true, scale);
         double tPaint = msSince(t0); t0 = std::chrono::steady_clock::now();
         panel.repaint();
@@ -47,5 +66,5 @@ int main(int argc, char **argv)
         }
         std::cout << "wrote " << out << " (" << img.getWidth() << " x " << img.getHeight() << ")\n";
     }
-    return 0;
+    return overlaps > 0 ? 2 : 0;
 }

@@ -13,7 +13,7 @@
 namespace sg_art {
 
 constexpr float SCALE = 2.0f;            /* the images' pixels per panel unit */
-enum Tone { WHITE, RED, DARK, BLACK };
+enum Tone { WHITE, CYAN, DARK, BLACK };
 
 /* the powder-coated face: its colour, its fine orange-peel, the room's light and a lamp's reflection (stop: given up
  * when set, an invalid image returned) */
@@ -22,6 +22,27 @@ juce::Image powder(int w, int h, juce::uint32 seed, const std::atomic<bool> *sto
 void slateField(juce::Graphics &g, juce::Rectangle<float> r, juce::uint32 seed);
 juce::Image dust(int w, int h, float scale, juce::uint32 seed, const std::vector<juce::Rectangle<float>> &dark);
 void releaseCaches();
+
+/* ----------------------------------------------------- drawn at the screen's own pixel density --- */
+/* the white powder coat on the steel (PROBLEM 6's and TREEGONE's coat, white): a dense field of tiny round bumps lit
+ * from the top left, the coat thicker and thinner in soft patches, the lamp's fall-off; sc: pixels per panel unit */
+void coatFace(juce::Graphics &g, juce::Rectangle<float> r, float sc);
+void coatPatches(juce::Graphics &g, juce::Rectangle<float> r);      /* (the coat thicker and thinner: under the print) */
+void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r);
+void releaseRendered();
+/* the lamp's reflection: a long soft streak where a smooth sheet would mirror it, caught only by the coat's crowns */
+void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px);
+/* a few years of use: the coat polished round the knobs played most, grease where hands rest (never on the
+ * controls: keepOut), scuffs, fine scratches, chips at the edges, the print worn in pin-holes */
+void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played,
+          const std::vector<juce::Rectangle<float>> &keepOut);
+void panelEdge(juce::Graphics &g, juce::Rectangle<float> r);
+/* a knob rendered pixel by pixel (ribbed skirt, rounded edge, dished top; seen a little from in front, lit by the
+ * lamp): r its square; pointer: the printed line (pos 0..1 over +-sweep pi) */
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone);
+void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone);
+/* a fader cap rendered the same way: its box, the dish across its top, fine ribs, the line moulded in */
+void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float height, Tone tone);
 
 juce::Image knob(float diameter, Tone tone, juce::uint32 variant);   /* a knurled knob, its top without the pointer */
 juce::Image faderCap(Tone tone, juce::uint32 variant);               /* 34 x 26 (the image 40 x 34, the cap centred) */

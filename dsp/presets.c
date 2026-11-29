@@ -227,11 +227,37 @@ const sg_preset_t SG_PRESETS[] = {
 };
 const int SG_NPRESETS = (int)(sizeof SG_PRESETS / sizeof SG_PRESETS[0]);
 
+/* a hand set the faders, not a table: the ones in use a hair off their round values (each performance, each fader its
+ * own way; the filter's cutoff least of all, nothing that is off turned on, the sound the same) */
+static float hand(int preset, int p)
+{
+    unsigned h = (unsigned)(preset + 1) * 2654435761u ^ (unsigned)(p + 7) * 2246822519u;
+    h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+    return (float)(h & 0xffff) / 65535.0f * 2.0f - 1.0f;     /* -1 .. 1 */
+}
+static void humanize(int preset, float *out)
+{
+    static const int FADERS[] = { MP_L1_RATE, MP_L1_DELAY, MP_DM_LFO1, MP_DM_ENV1, MP_DETUNE, MP_PWM, MP_XMOD, MP_HPF, MP_LPF,
+                                  MP_RES, MP_F_ENV, MP_F_LFO1, MP_F_DDS2, MP_VCA_LEVEL, MP_VCA_LFO1, MP_VCA_DDS2, MP_E1_A,
+                                  MP_E1_D, MP_E1_S, MP_E1_R, MP_E2_A, MP_E2_D, MP_E2_S, MP_E2_R, MP_DL_SEND };
+    for (int m = 0; m < 2; m++)
+        for (unsigned k = 0; k < sizeof FADERS / sizeof FADERS[0]; k++) {
+            int q = FADERS[k], p = PP(m, q);
+            float v = out[p];
+            if (v <= 0.02f) continue;                           /* (off stays off) */
+            float r = q == MP_LPF ? 0.010f : q == MP_RES || q == MP_HPF ? 0.012f : 0.022f;
+            v += hand(preset, p) * r;
+            if (v > 0.985f) v = 0.985f - 0.02f * (0.5f + 0.5f * hand(preset, p + 1));
+            out[p] = v < 0.025f ? 0.025f : v;
+        }
+}
+
 void sg_preset_values(int i, float *out)
 {
     for (int p = 0; p < SG_NPARAM; p++) out[p] = sg_param_info(p)->def;
     if (i < 0 || i >= SG_NPRESETS) return;
     for (const sg_set_t *s = SG_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    if (SG_PRESETS[i].set != S_INIT) humanize(i, out);
 }
 
 static int note_of(const char *t, int len)

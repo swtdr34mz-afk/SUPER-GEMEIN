@@ -31,11 +31,6 @@ struct Fonts {
 struct UiResources {
     UiResources();
     ~UiResources();
-    static const juce::Image &powder();      /* (waits for the background thread if it is still at work) */
-    static juce::Image &face();              /* (empty until the first window draws it) */
-private:
-    std::thread warm;
-    std::atomic<bool> stop{ false };
 };
 
 class Panel;
@@ -153,28 +148,6 @@ private:
     Panel &panel;
 };
 
-class Keys : public juce::Component, private juce::MidiKeyboardState::Listener
-{
-public:
-    explicit Keys(Panel &p);
-    ~Keys() override;
-    void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
-    void mouseDrag(const juce::MouseEvent &) override;
-    void mouseUp(const juce::MouseEvent &) override;
-    static constexpr int LO = 36, HI = 96;   /* 61 keys: C2 .. C7 (C4 the middle C) */
-    juce::Rectangle<float> keyRect(int note) const;
-    std::atomic<int> lastOn{ -1 };           /* (the newest key, for SPLIT learning its point: read by the panel's timer) */
-    bool isBlack(int note) const { int k = note % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; }
-private:
-    void handleNoteOn(juce::MidiKeyboardState *, int, int, float) override;
-    void handleNoteOff(juce::MidiKeyboardState *, int, int, float) override;
-    int noteAt(juce::Point<float> p, float &vel) const;
-    Panel &panel;
-    int held = -1;
-    std::atomic<int> dirty{ 0 };
-};
-
 class Ribbon : public juce::Component
 {
 public:
@@ -202,7 +175,7 @@ private:
     juce::Point<float> start;
 };
 
-class Panel : public juce::Component, private juce::Timer
+class Panel : public juce::Component, private juce::Timer, private juce::MidiKeyboardState::Listener
 {
 public:
     explicit Panel(SgProcessor &p);
@@ -229,14 +202,31 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 2560, H = 1040;
+    static constexpr int W = 1960, H = 940;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
-    juce::Colour red{ 0xffe23a35 }, ink{ 0xff35373b };
+    juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
     sg_seq_t seqCache;                       /* (the edited layer's sequence, as the buttons show it) */
     Display display{ *this };
 private:
     void timerCallback() override;
+    void handleNoteOn(juce::MidiKeyboardState *, int, int note, float) override { lastOn.store(note); }
+    void handleNoteOff(juce::MidiKeyboardState *, int, int, float) override {}
+    std::atomic<int> lastOn{ -1 };           /* (the newest key, for SPLIT learning its point) */
+    /* the desktop layout: the hardware's places moved into the compact panel. A region of the hardware's panel (in
+       its own units) goes to a place here: x' = tx + (x - sx) * kx, y' = y + dy */
+    struct Seg { juce::Rectangle<float> src; float sx, tx, kx, dy; };
+    std::vector<Seg> segs;
+    const Seg *segAt(float x, float y) const;
+    juce::Point<float> M(float x, float y) const;
+    juce::Rectangle<float> MR(juce::Rectangle<float> r) const;
+    void head(const juce::String &t, float x0, float x1, float y, bool white = false);
+    std::vector<juce::Point<float>> played;  /* (the knobs played most: the coat polished round them) */
+public:
+    /* every printed label's box (for the overlap check) and every control's */
+    std::vector<std::pair<juce::Rectangle<float>, juce::String>> printBoxes() const;
+    std::vector<std::pair<juce::Rectangle<float>, juce::String>> controlBoxes() const;
+private:
     std::vector<std::unique_ptr<juce::Component>> owned;
     std::vector<Control *> controls;
     std::vector<Knob *> knobs;
@@ -244,7 +234,6 @@ private:
     std::vector<Toggle *> toggles;
     std::vector<Button *> buttons;
     Encoder *encoder = nullptr;
-    Keys *keys = nullptr;
     struct Head { juce::String title; float x0, x1, y; bool white = false; };
     std::vector<Head> heads;                 /* the section names on their red rules */
     struct Box { juce::Rectangle<float> r; juce::String title; bool slate = false; };
@@ -258,10 +247,14 @@ private:
     Fader *fader(std::function<int()> t, const char *label, float x, float y, float len, sg_art::Tone tone, bool slate = false, const char *alt = "");
     Toggle *toggle(std::function<int()> t, float x, float y, int n, bool vertical, std::vector<juce::String> names, bool slate = false);
     Button *button(bool dark, const char *label, float x, float y, std::function<void()> f, float w = 30.0f, float h = 38.0f);
-    void text(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ { x, y }, s, size, just, style }); }
+    void text(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ M(x, y), s, size, just, style }); }
+    void rawText(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ { x, y }, s, size, just, style }); }
+    void buildMod();
     void build();
     void buildRow(int m);
-    void paintFace(juce::Graphics &);
+    void paintFace(juce::Graphics &, float density);
+    juce::Image background;
+    float backgroundScale = 0.0f;
     std::vector<std::pair<Knob *, std::vector<juce::String>>> rotaryMarks;
     struct KnobScale { Knob *k; juce::String lo, hi; bool slate; };
     std::vector<KnobScale> scales;

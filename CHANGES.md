@@ -15,6 +15,8 @@ downloads are built into it, and the website and the Discord post follow.
 - SOLO, LEGATO, POLY 1, POLY 2, UNISON with its four sizes; the matrix (8 sources by 8 destinations with MOD ASSIGN and MOD AMOUNT) and six direct mappings to the panel's faders.
 - Arpeggiator and 64-step sequencer per layer: UP, DOWN, U&D, RANDOM, RANGE, CLK DIV, SWING; SEQ REC from the keys, SLIDE, ACCENT, REST, LENGTH; the sequences saved with the project and the presets.
 - CHORUS I, II, I + II and a stereo DELAY per layer (TIME, FEEDBACK to an endless loop, SEND, FREEZE on CC 69).
-- The panel laid out like the Super Gemini's: light grey powder-coated steel with the lamp's reflection, slate fields, white knobs and faders for UPPER, red ones for LOWER, chrome toggles, the ribbon, the keys to play; a small window names the performance and what you touch. Section zoom on every section's name.
+- A compact desktop panel (no keys): each layer's row split into the oscillator side and the filter side, the strip in a column at the right, so it fits small screens; the window size is remembered, section zoom on every section's name.
+- White powder-coated steel with the lamp's light and its broken reflection, a few years of wear, slate fields; knobs and fader caps rendered as solid plastic (white for UPPER, cyan for LOWER), chrome toggles, larger and bolder print, sharp at any window size.
+- The ribbon and the bender to play; a small window names the performance and what you touch.
 - 41 factory performances: pads, keys, brass, leads, basses, arps and sequences.
 - VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.

@@ -15,7 +15,7 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(SG_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
+set(SG_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Render.cpp
     ${R}/dsp/gemein.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
 juce_add_console_app(sg_render PRODUCT_NAME "sg_render")
 juce_add_binary_data(SGRenderData SOURCES

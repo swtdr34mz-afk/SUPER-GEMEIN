@@ -195,7 +195,7 @@ static void toneRGB(Tone t, float lit, float &r, float &g, float &b)
 {
     switch (t) {
     case WHITE: { float v = 168.0f + 84.0f * lit; r = v * 0.995f; g = v; b = v * 1.005f; break; }
-    case RED: r = 150.0f + 105.0f * lit; g = 22.0f + 70.0f * lit * lit; b = 20.0f + 60.0f * lit * lit; break;
+    case CYAN: r = 10.0f + 60.0f * lit * lit; g = 120.0f + 105.0f * lit; b = 140.0f + 100.0f * lit; break;
     case DARK: { float v = 52.0f + 70.0f * lit; r = v; g = v; b = v * 1.03f; break; }
     default: { float v = 10.0f + 62.0f * lit * lit; r = v; g = v; b = v + 1.0f; break; }
     }
@@ -344,9 +344,10 @@ Image faderCap(Tone tone, juce::uint32 variant)
 
 void faderSlot(juce::Graphics &g, juce::Rectangle<float> r)
 {
-    g.setColour(Colour(0x40ffffff)); g.fillRoundedRectangle(r.translated(0.6f, 0.8f).expanded(0.6f), r.getWidth() * 0.5f);
-    g.setColour(Colour(0xff17171a)); g.fillRoundedRectangle(r, r.getWidth() * 0.5f);
-    g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.reduced(0.8f, 1.0f), r.getWidth() * 0.4f);
+    const float w = juce::jmin(r.getWidth(), r.getHeight());
+    g.setColour(Colour(0x90ffffff)); g.fillRoundedRectangle(r.translated(0.6f, 0.8f).expanded(0.6f), w * 0.5f);
+    g.setColour(Colour(0xff17171a)); g.fillRoundedRectangle(r, w * 0.5f);
+    g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(r.reduced(0.8f, 0.8f), w * 0.4f);
 }
 
 /* ------------------------------------------------------------------------------------ the toggles --- */
