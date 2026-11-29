@@ -628,6 +628,13 @@ Panel::Panel(SgProcessor &p) : proc(p)
         { { 0, 936, 400, 104 }, 92, 40, 1, -96 },                 /* the bender */
     };
     sg_art::setHQ(SgProcessor::lastHQ());
+    {   /* the light as it was left */
+        auto l = sg_art::scene((int)SgProcessor::setting("lightScene", 0));
+        l.u = (float)SgProcessor::setting("lampU", l.u); l.v = (float)SgProcessor::setting("lampV", l.v);
+        l.warm = (float)SgProcessor::setting("lightWarm", l.warm); l.hard = (float)SgProcessor::setting("lightHard", l.hard);
+        l.custom = SgProcessor::setting("lightCustom", 0) > 0.5;
+        sg_art::setLight(l);
+    }
     build();
     proc.keyboardState.addListener(this);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
@@ -1111,6 +1118,8 @@ void Panel::build()
         text(292, 976, juce::String::fromUTF8("\xe2\x97\x81 \xe2\x96\xb7"), 9.0f);
     }
 
+    buildLight();
+
     /* the sections a click on their name shows large */
     auto zoom = [this](juce::Rectangle<float> area, const char *t, float x, float y) {
         auto p = M(x, y);
@@ -1196,6 +1205,194 @@ void Panel::buildMod()
     wv->led1 = [this] { return mode == WAVE && waveCh == 0 ? 1.0f : 0.0f; };
     wv->led2 = [this] { return mode == WAVE && waveCh == 1 ? 1.0f : 0.0f; };
     rawText(1890, 558, "WAVE A / B", 7.5f);
+}
+
+/* ---------------------------------------------------------------------------------- the light --- */
+/* the LIGHT section (the plugin's own, below DELAY): the lamp's field, SCENE, COLOUR, SHADOW */
+void Panel::buildLight()
+{
+    heads.push_back({ "LIGHT", 1700, 1942, 744, false });
+    lampPad = new LampPad(*this);
+    owned.emplace_back(lampPad); addAndMakeVisible(lampPad);
+    lampPad->setBounds(1704, 758, 108, 108);
+    rawText(1758, 880, "LAMP", 7.5f);
+    auto *sb = button(false, "SCENE", 1878, 794, [this] {
+        auto l = sg_art::scene((sg_art::light().scene + 1) % sg_art::NSCENES);
+        applyLight(l, true);
+        message(juce::String("LIGHT: ") + sg_art::sceneName(l.scene));
+    }, 30, 30);
+    sb->leds = 0;
+    rawText(1878, 766, "SCENE", 7.5f);
+    for (int i = 0; i < 2; i++) {
+        auto *k = new LightKnob(*this, i);
+        owned.emplace_back(k); addAndMakeVisible(k);
+        k->setBounds(i ? 1890 : 1826, 846, 40, 40);
+        rawText(i ? 1910.0f : 1846.0f, 898, i ? "SOFT / HARD" : "WARM / COOL", 6.5f);
+    }
+}
+
+void Panel::applyLight(const sg_art::Light &l, bool render)
+{
+    sg_art::setLight(l);
+    if (render) {
+        sg_art::releaseRendered(); sg_art::releaseToggles();
+        background = juce::Image();
+        backgroundScale = 0.0f;
+    }
+    SgProcessor::remember({ { "lightScene", (double)l.scene }, { "lampU", (double)l.u }, { "lampV", (double)l.v }, { "lightWarm", (double)l.warm },
+                            { "lightHard", (double)l.hard }, { "lightCustom", l.custom ? 1.0 : 0.0 } });
+    repaint();
+}
+
+void LampPad::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat().reduced(3.0f);
+    const auto &L = panel.lampDragging ? sg_art::light() : sg_art::light();
+    float u = panel.lampDragging ? panel.lampPreview.x : L.u, v = panel.lampDragging ? panel.lampPreview.y : L.v;
+    /* a dark recessed field */
+    g.setColour(Colour(0x40ffffff)); g.drawRoundedRectangle(r.translated(0.6f, 0.9f), 6.0f, 1.0f);
+    juce::ColourGradient bg(Colour(0xff15171b), r.getX(), r.getY(), Colour(0xff23262c), r.getX(), r.getBottom(), false);
+    g.setGradientFill(bg); g.fillRoundedRectangle(r, 6.0f);
+    g.setColour(Colour(0xff000000)); g.drawRoundedRectangle(r, 6.0f, 1.0f);
+    const auto c = r.getCentre().translated(0, 4.0f);
+    const float R = r.getWidth() * 0.40f;
+    /* the reach of the lamp (high in the middle, low at the rim), the panel seen from above */
+    g.setColour(Colour(0x30dbe9f2)); g.drawEllipse(c.x - R, c.y - R, 2 * R, 2 * R, 0.8f);
+    g.setColour(Colour(0x18dbe9f2)); g.drawEllipse(c.x - R * 0.5f, c.y - R * 0.5f, R, R, 0.6f);
+    auto mini = juce::Rectangle<float>(R * 1.3f, R * 1.3f * 940.0f / 1960.0f).withCentre(c);
+    g.setColour(Colour(0xffd9d7d1)); g.fillRoundedRectangle(mini, 1.5f);
+    /* its shadow side: a hint of where the shadows fall */
+    float m = juce::jmin(1.0f, std::hypot(u, v));
+    auto shOff = juce::Point<float>(-u, -v) * (2.0f + 5.0f * m);
+    g.setColour(Colour(0x60000000)); g.fillRoundedRectangle(mini.translated(shOff.x, shOff.y).expanded(0.5f), 1.5f);
+    g.setColour(Colour(0xffe9e7e1)); g.fillRoundedRectangle(mini, 1.5f);
+    /* the lamp: a glowing dot, its colour */
+    auto lp = c + juce::Point<float>(u, v) * R;
+    Colour lc = L.warm >= 0 ? Colour(0xffffffff).interpolatedWith(Colour(0xffffb060), L.warm) : Colour(0xffffffff).interpolatedWith(Colour(0xff8cc4ff), -L.warm);
+    juce::ColourGradient glow(lc.withAlpha(0.55f), lp.x, lp.y, lc.withAlpha(0.0f), lp.x + 12.0f + 6.0f * (1.0f - L.hard), lp.y, true);
+    g.setGradientFill(glow); g.fillEllipse(lp.x - 18, lp.y - 18, 36, 36);
+    g.setColour(lc); g.fillEllipse(lp.x - 3.2f, lp.y - 3.2f, 6.4f, 6.4f);
+    g.setColour(Colour(0x50dbe9f2)); g.drawLine(lp.x, lp.y, c.x, c.y, 0.7f);
+    /* the scene's name */
+    g.setFont(Fonts::get().display(10.5f));
+    g.setColour(Colour(0xffdbe9f2).withAlpha(0.85f));
+    g.drawText(juce::String(sg_art::sceneName(L.scene)) + (L.custom ? " *" : ""), r.withHeight(16.0f).translated(0, 2.0f), juce::Justification::centred, false);
+}
+void LampPad::moveTo(juce::Point<float> p)
+{
+    auto r = getLocalBounds().toFloat().reduced(3.0f);
+    auto c = r.getCentre().translated(0, 4.0f);
+    const float R = r.getWidth() * 0.40f;
+    auto q = (p - c) / R;
+    float m = std::hypot(q.x, q.y);
+    if (m > 1.0f) q = q / m;
+    panel.lampPreview = q;
+    panel.lampDragging = true;
+    panel.repaint();
+}
+void LampPad::mouseDown(const juce::MouseEvent &e) { moveTo(e.position); }
+void LampPad::mouseDrag(const juce::MouseEvent &e) { moveTo(e.position); }
+void LampPad::mouseUp(const juce::MouseEvent &)
+{
+    if (!panel.lampDragging) return;
+    panel.lampDragging = false;
+    auto l = sg_art::light();
+    l.u = panel.lampPreview.x; l.v = panel.lampPreview.y; l.custom = true;
+    panel.applyLight(l, true);
+}
+void LampPad::mouseDoubleClick(const juce::MouseEvent &)
+{
+    panel.lampDragging = false;
+    panel.applyLight(sg_art::scene(sg_art::light().scene), true);
+}
+
+float LightKnob::get() const { const auto &L = sg_art::light(); return which ? L.hard : 0.5f - 0.5f * L.warm; }
+void LightKnob::set(float v, bool done)
+{
+    v = juce::jlimit(0.0f, 1.0f, v);
+    auto l = sg_art::light();
+    if (which) l.hard = v; else l.warm = 1.0f - 2.0f * v;
+    l.custom = true;
+    if (which == 0 || done) panel.applyLight(l, which == 1 && done);     /* (the colour at once; the shadow when let go) */
+    else { sg_art::setLight(l); }
+    repaint();
+    if (panel.lampPad) panel.lampPad->repaint();
+}
+void LightKnob::paint(juce::Graphics &g)
+{
+    auto c = getLocalBounds().toFloat().getCentre();
+    const float d = 24.0f / 0.84f;
+    auto r = juce::Rectangle<float>(d, d).withCentre(c);
+    sg_art::knobBody(g, r, which ? 4242 : 2424, which ? sg_art::DARK : sg_art::WHITE);
+    sg_art::knobPointer(g, r, get(), 0.75f, which ? sg_art::DARK : sg_art::WHITE);
+}
+void LightKnob::mouseDown(const juce::MouseEvent &) { startV = get(); }
+void LightKnob::mouseDrag(const juce::MouseEvent &e) { set(startV - (float)e.getDistanceFromDragStartY() / 160.0f, false); }
+void LightKnob::mouseUp(const juce::MouseEvent &) { set(get(), true); }
+void LightKnob::mouseDoubleClick(const juce::MouseEvent &)
+{
+    auto s = sg_art::scene(sg_art::light().scene);
+    set(which ? s.hard : 0.5f - 0.5f * s.warm, true);
+}
+
+/* over everything: the light's colour (a pool round the lamp), the room's dark, the corners, and in a dim room the
+ * LEDs' and the window's glow on the coat */
+void Panel::paintOverChildren(juce::Graphics &g)
+{
+    const auto &L = sg_art::light();
+    const float u = lampDragging ? lampPreview.x : L.u, v = lampDragging ? lampPreview.y : L.v;
+    const auto r = juce::Rectangle<float>(0, 0, (float)W, (float)H);
+    const float m = juce::jmin(1.0f, std::hypot(u, v));
+    const juce::Point<float> pool(r.getCentreX() + u * (float)W * 0.42f, r.getCentreY() + v * (float)H * 0.55f);
+    if (std::abs(L.warm) > 0.01f) {
+        Colour tc = L.warm > 0 ? Colour(0xffff9440) : Colour(0xff4f98ff);
+        float a = std::abs(L.warm);
+        juce::ColourGradient cg(tc.withAlpha(0.19f * a), pool.x, pool.y, tc.withAlpha(0.06f * a), pool.x + (float)W * 0.9f, pool.y, true);
+        g.setGradientFill(cg); g.fillRect(r);
+    }
+    if (L.room < 0.999f) {
+        float d = 1.0f - L.room;
+        juce::ColourGradient dg(Colour(0xff0a0806).withAlpha(d * 0.28f), pool.x, pool.y, Colour(0xff0a0806).withAlpha(d * 0.92f),
+                                pool.x + (float)W * (0.55f + 0.3f * (1.0f - m)), pool.y, true);
+        g.setGradientFill(dg); g.fillRect(r);
+    }
+    if (L.vignette > 0.001f) {
+        juce::ColourGradient vg(Colour(0x00000000), r.getCentreX(), r.getCentreY(), Colour(0xff000000).withAlpha(L.vignette * 0.55f),
+                                r.getCentreX() + (float)W * 0.62f, r.getCentreY(), true);
+        vg.addColour(0.55, Colour(0x00000000));
+        g.setGradientFill(vg); g.fillRect(r);
+    }
+    if (lampDragging) {                                        /* (the lamp's place, before it is drawn again) */
+        juce::ColourGradient pg(Colour(0x22ffffff), pool.x, pool.y, Colour(0x00ffffff), pool.x + 220.0f, pool.y, true);
+        g.setGradientFill(pg); g.fillEllipse(pool.x - 220, pool.y - 220, 440, 440);
+    }
+    /* the lit LEDs: the dimmer the room, the more their light shows */
+    const float dark = 1.0f - L.room;
+    if (dark > 0.05f) {
+        auto glow = [&](juce::Point<float> p, float lvl) {
+            if (lvl < 0.05f) return;
+            float rad = 7.0f + 16.0f * dark;
+            juce::ColourGradient gg(Colour(0xffff3a1e).withAlpha(juce::jmin(1.0f, 0.5f * lvl * dark)), p.x, p.y, Colour(0x00ff3a1e), p.x + rad, p.y, true);
+            g.setGradientFill(gg); g.fillEllipse(p.x - rad, p.y - rad, 2 * rad, 2 * rad);
+            g.setColour(Colour(0xffff8a6a).withAlpha(juce::jmin(1.0f, lvl * dark * 1.2f)));
+            g.fillEllipse(p.x - 1.6f, p.y - 1.6f, 3.2f, 3.2f);
+        };
+        for (auto &o : owned)
+            if (auto *l = dynamic_cast<Led *>(o.get())) glow(l->getBounds().toFloat().getCentre(), juce::jlimit(0.0f, 1.0f, l->level()));
+        for (auto *b : buttons) {
+            auto bb = b->getBounds().toFloat().reduced(8.0f);
+            float y = bb.getY() + 8.5f;
+            if (b->leds == 1 && b->led1) glow({ bb.getCentreX(), y }, b->led1());
+            if (b->leds == 2) {
+                if (b->led1) glow({ bb.getCentreX() - 5.0f, y }, b->led1());
+                if (b->led2) glow({ bb.getCentreX() + 5.0f, y }, b->led2());
+            }
+        }
+        auto db = display.getBounds().toFloat();
+        juce::ColourGradient wg(Colour(0xffbfe4ff).withAlpha(0.16f * dark), db.getCentreX(), db.getCentreY(), Colour(0x00bfe4ff),
+                                db.getCentreX() + db.getWidth() * 0.75f, db.getCentreY(), true);
+        g.setGradientFill(wg); g.fillRect(db.expanded(90.0f));
+    }
 }
 
 /* --------------------------------------------------------------------------- the panel's face --- */

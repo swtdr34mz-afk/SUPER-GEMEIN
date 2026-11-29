@@ -67,6 +67,8 @@ public:
     std::atomic<float> uiScale{0.62f};       /* the window's size (the panel's scale), saved with the project */
     static float lastScale();
     static void rememberScale(float s);
+    static double setting(const char *name, double def);   /* (the panel's own settings, for every project) */
+    static void remember(const std::vector<std::pair<const char *, double>> &values);
     static bool lastHQ();                    /* the panel's graphics: HQ (every part its own, finer) or SQ (lighter) */
     static void rememberHQ(bool hq);
     juce::MidiKeyboardState keyboardState;

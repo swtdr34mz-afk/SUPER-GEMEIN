@@ -34,6 +34,10 @@ Namen der Sektionen. Die Leiste des Geräts steht rechts in einer Spalte. Sie gi
 auch auf kleine Bildschirme. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
 **GRAPHICS HQ / SQ** (oben neben DETUNE): HQ zeichnet jedes Bauteil einzeln und am feinsten, SQ ist leichter für
 langsamere Rechner. Die Wahl wird gemerkt.
+**LIGHT** (rechts unten): **SCENE** wechselt zwischen STUDIO, DAYLIGHT, EVENING, STAGE und NIGHT. Im Feld **LAMP** die
+Lampe mit der Maus irgendwohin ziehen (Mitte: von oben, Rand: flach mit langen Schatten); beim Loslassen werden
+Schatten, Glanz und Spiegelung neu gezeichnet. Doppelklick: zurück zur Szene. **WARM / COOL** färbt das Licht sofort,
+**SOFT / HARD** macht die Schatten weich oder scharf. Alles wird gemerkt.
 
 - **KEYBOARD:** SINGLE (die gewählte Schicht allein, 20 Stimmen), DUAL (beide übereinander), SPLIT (ab dem Splitpunkt
   UPPER, darunter LOWER). SPLIT noch einmal drücken und eine Taste spielen: das ist der neue Splitpunkt.

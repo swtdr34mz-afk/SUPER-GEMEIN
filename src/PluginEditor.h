@@ -175,13 +175,53 @@ private:
     juce::Point<float> start;
 };
 
+/* the LIGHT section: a small field to drag the lamp around the panel (its middle: straight above; its edge: low,
+ * long shadows), double-click: the scene's own place; the scene's name in it */
+class LampPad : public juce::Component
+{
+public:
+    explicit LampPad(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+private:
+    void moveTo(juce::Point<float> p);
+    Panel &panel;
+};
+/* a small knob of the LIGHT section (not a sound parameter): COLOUR (warm .. cool), SHADOW (soft .. hard) */
+class LightKnob : public juce::Component
+{
+public:
+    LightKnob(Panel &p, int which) : panel(p), which(which) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override;
+    void mouseDoubleClick(const juce::MouseEvent &) override;
+    float get() const;
+    void set(float v, bool done);
+private:
+    Panel &panel;
+    int which;
+    float startV = 0.0f;
+};
+
 class Panel : public juce::Component, private juce::Timer, private juce::MidiKeyboardState::Listener
 {
 public:
     explicit Panel(SgProcessor &p);
     ~Panel() override;
     void paint(juce::Graphics &) override;
+    void paintOverChildren(juce::Graphics &) override;  /* (the light's colour, the room, the corners, the LEDs' glow) */
     void touched(int index);
+    /* the light: set (render: direction or hardness changed, the panel drawn again), remembered; while the lamp is
+       dragged its place previewed */
+    void applyLight(const sg_art::Light &l, bool render);
+    bool lampDragging = false;
+    juce::Point<float> lampPreview;
+    LampPad *lampPad = nullptr;
     void message(const juce::String &s);     /* (a line in the window for a moment) */
     SgProcessor &proc;
     int sel() const { return (int)std::lround(proc.value(P_LAYER)); }
@@ -250,6 +290,7 @@ private:
     void text(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ M(x, y), s, size, just, style }); }
     void rawText(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ { x, y }, s, size, just, style }); }
     void buildMod();
+    void buildLight();
     void build();
     void buildRow(int m);
     void paintFace(juce::Graphics &, float density);

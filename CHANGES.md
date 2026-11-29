@@ -18,6 +18,7 @@ downloads are built into it, and the website and the Discord post follow.
 - A compact desktop panel (no keys): each layer's row split into the oscillator side and the filter side, the strip in a column at the right, so it fits small screens; the window size is remembered, section zoom on every section's name.
 - White powder-coated steel with the lamp's light and its broken reflection, a few years of wear, slate fields; knobs, fader caps and buttons rendered as solid plastic (white for UPPER, cyan for LOWER), each with its own slight signs of use and its traced shadow, chrome bat toggles traced in light (washer, hex nut, threaded bushing, polished lever), larger and bolder print, sharp at any window size.
 - GRAPHICS HQ / SQ at the top: HQ renders every part its own and finest, SQ is lighter for slower computers (remembered); the panel is built on all the cores.
+- LIGHT: five scenes (STUDIO, DAYLIGHT, EVENING, STAGE, NIGHT), the lamp dragged anywhere over the panel (shadows, gloss and reflection follow), WARM / COOL and SOFT / HARD; in a dim room the LEDs glow; remembered.
 - The ribbon and the bender to play; a small window names the performance and what you touch.
 - 41 factory performances: pads, keys, brass, leads, basses, arps and sequences.
 - VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.

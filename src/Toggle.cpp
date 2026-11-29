@@ -28,7 +28,7 @@ inline float smooth(float a, float b, float x)
     float t = clamp01((x - a) / (b - a));
     return t * t * (3.0f - 2.0f * t);
 }
-const V3 LAMP = norm3({-0.62f, -0.5f, 0.75f});        /* the lamp, upper left (as on this panel) */
+V3 LAMP = norm3({-0.62f, -0.5f, 0.75f});              /* the lamp (the panel's light: set before each tracing) */
 inline void put(juce::Image::BitmapData &bd, int x, int y, float r, float g, float b, float a)
 {
     bd.setPixelColour(x, y, juce::Colour::fromFloatRGBA(clamp01(r), clamp01(g), clamp01(b), clamp01(a)));
@@ -183,7 +183,10 @@ juce::Image renderToggleImage(float sc, int position, int positions, int variant
     /* the view: from above, a little from the front (a point at height h shows h * 0.5 further up) */
     const V3 rd = norm3({0.0f, -0.5f, -1.0f});
     const float ZT = 24.0f;
-    const V3 Ldir = norm3({-0.4f, -0.5f, 1.25f});      /* (the shadows: from the key light, its broad box higher up) */
+    float lx, ly, lz;
+    sg_art::lightVector(lx, ly, lz);
+    LAMP = norm3({ lx, ly, lz });
+    const V3 Ldir = norm3({ lx * 0.8f, ly * 0.8f, lz * 1.15f });   /* (the shadows: from the lamp, its box a little higher up) */
     /* rows on all the cores; HQ four samples a pixel, SQ (at a fine density) one */
     const int N = sg_art::isHQ() || sc < 1.5f ? 2 : 1;
     const float o0 = N == 2 ? 0.25f : 0.5f;

@@ -24,6 +24,7 @@ int main(int argc, char **argv)
         t0 = std::chrono::steady_clock::now();
         SgEditor ed(proc);
         if (std::getenv("SG_SQ") != nullptr) sg_art::setHQ(false);   /* (the lighter graphics) */
+        if (auto *sc = std::getenv("SG_SCENE")) { sg_art::setLight(sg_art::scene(juce::String(sc).getIntValue())); sg_art::releaseRendered(); sg_art::releaseToggles(); }
         double tEd = msSince(t0); t0 = std::chrono::steady_clock::now();
         auto &panel = ed.getPanel();
         panel.setTransform({});

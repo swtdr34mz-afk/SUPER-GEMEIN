@@ -14,7 +14,7 @@
 namespace sg_art {
 namespace {
 /* the lamp: up and to the left (unit vector in the panel's plane, y down) */
-const float LX = -0.62f, LY = -0.78f;
+float LX = -0.62f, LY = -0.78f;                              /* (set by setLight: the lamp's way across the panel) */
 const float VIEW_TAN = 0.36f;                                 /* (the view: 20 degrees from straight down, from in front) */
 struct V3 { float x, y, z; };
 inline V3 nrm(V3 v) { float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); return { v.x / l, v.y / l, v.z / l }; }
@@ -25,8 +25,10 @@ inline float hash2(int x, int y, int s)
     h = (h ^ (h >> 13)) * 1274126177u;
     return (float)((h ^ (h >> 16)) & 0xffff) / 65535.0f;
 }
-const V3 LAMP = nrm({ LX * 0.62f, LY * 0.62f, 0.78f });
-const V3 FILL = nrm({ 0.55f, 0.35f, 0.75f });                 /* (the room: dim, from the right and in front) */
+V3 LAMP = nrm({ LX * 0.62f, LY * 0.62f, 0.78f });
+V3 FILL = nrm({ 0.55f, 0.35f, 0.75f });                       /* (the room: dim, from the other side and in front) */
+V3 LAMPS[5];                                                  /* (the lamp a broad box: a few directions round it) */
+float HARD = 0.55f;                                           /* (0: a big soft box, 1: a small hard lamp) */
 const V3 EYE = nrm({ 0.0f, VIEW_TAN, 1.0f });
 
 /* a surface's light, per colour channel: n its normal, alb (linear), ks/shin its gloss */
@@ -138,6 +140,49 @@ juce::Image makeCoat(float sc)
 } // namespace
 
 void releaseRendered() { delete store; store = nullptr; }
+
+/* ------------------------------------------------------------------------------------ the light --- */
+static Light current;
+static V3 lightVec(float u, float v)
+{
+    float m = juce::jmin(1.0f, std::hypot(u, v));
+    return nrm({ u, v, 1.25f - 0.9f * m });
+}
+void setLight(const Light &l)
+{
+    current = l;
+    V3 L = lightVec(l.u, l.v);
+    float h = std::hypot(L.x, L.y);
+    if (h > 1e-3f) { LX = L.x / h; LY = L.y / h; } else { LX = 0.0f; LY = -1.0f; }
+    LAMP = L;
+    FILL = nrm({ -LX * 0.55f, -LY * 0.45f + 0.2f, 0.8f });
+    HARD = juce::jlimit(0.0f, 1.0f, l.hard);
+    const float s = 0.025f + 0.2f * (1.0f - HARD);
+    LAMPS[0] = L;
+    LAMPS[1] = nrm({ L.x + s, L.y, L.z }); LAMPS[2] = nrm({ L.x - s, L.y, L.z });
+    LAMPS[3] = nrm({ L.x, L.y + s, L.z }); LAMPS[4] = nrm({ L.x, L.y - s, L.z });
+}
+const Light &light() { return current; }
+void lightVector(float &x, float &y, float &z) { x = LAMP.x; y = LAMP.y; z = LAMP.z; }
+Light scene(int i)
+{
+    Light l;
+    l.scene = i;
+    switch (i) {
+    case 1: l.u = -0.92f; l.v = -0.12f; l.warm = -0.55f; l.hard = 0.25f; l.room = 1.0f; l.vignette = 0.06f; break;   /* DAYLIGHT */
+    case 2: l.u = 0.86f; l.v = -0.38f; l.warm = 0.8f; l.hard = 0.7f; l.room = 0.74f; l.vignette = 0.35f; break;      /* EVENING */
+    case 3: l.u = 0.0f; l.v = 0.62f; l.warm = -0.08f; l.hard = 0.92f; l.room = 0.86f; l.vignette = 0.22f; break;     /* STAGE */
+    case 4: l.u = -0.22f; l.v = -0.5f; l.warm = 0.35f; l.hard = 0.55f; l.room = 0.3f; l.vignette = 0.45f; break;     /* NIGHT */
+    default: break;                                                                                                 /* STUDIO */
+    }
+    return l;
+}
+const char *sceneName(int i)
+{
+    static const char *const N[5] = { "STUDIO", "DAYLIGHT", "EVENING", "STAGE", "NIGHT" };
+    return N[juce::jlimit(0, 4, i)];
+}
+namespace { struct LightInit { LightInit() { setLight(Light()); } } lightInit; }
 static std::atomic<bool> hqMode{ true };
 void setHQ(bool hq) { hqMode.store(hq); }
 bool isHQ() { return hqMode.load(); }
@@ -186,13 +231,15 @@ void coatPatches(juce::Graphics &g, juce::Rectangle<float> r)
 void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r)
 {
     using namespace juce;
-    /* the lamp above the top left: the sheet brighter there, the lower right in its own shade */
-    ColourGradient fall(Colours::white.withAlpha(0.10f), r.getX() + r.getWidth() * 0.12f, r.getY(), Colour(0xff2a2620).withAlpha(0.16f),
-                        r.getRight(), r.getBottom(), true);
+    /* the lamp's side of the sheet brighter, the far side in its own shade (stronger the lower and harder the lamp) */
+    const float m = jmin(1.0f, std::hypot(current.u, current.v));
+    auto near = Point<float>(r.getCentreX() + LX * r.getWidth() * 0.45f * m, r.getCentreY() + LY * r.getHeight() * 0.6f * m);
+    auto far = Point<float>(r.getCentreX() - LX * r.getWidth() * 0.55f, r.getCentreY() - LY * r.getHeight() * 0.65f);
+    const float k = 0.55f + 0.6f * m * (0.5f + 0.5f * HARD);
+    ColourGradient fall(Colours::white.withAlpha(0.10f * k), near.x, near.y, Colour(0xff2a2620).withAlpha(0.15f * k), far.x, far.y, true);
     fall.addColour(0.45, Colours::transparentWhite);
     g.setGradientFill(fall);
     g.fillRect(r);
-    /* the bottom edge a touch darker (the panel tips away from the lamp there) */
     g.setGradientFill(ColourGradient(Colours::transparentBlack, 0, r.getBottom() - 120.0f, Colour(0xff1c1915).withAlpha(0.07f), 0, r.getBottom(), false));
     g.fillRect(r.withTop(r.getBottom() - 120.0f));
 }
@@ -200,25 +247,29 @@ void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r)
 void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px)
 {
     using namespace juce;
-    /* a long soft streak across the upper left, where the lamp would show in a smooth sheet: only the coat's crowns
-     * catch it, so it shows in broken patches, brighter at its heart */
+    /* a long streak where the lamp would show in a smooth sheet (on the lamp's side; a hard lamp a smaller, brighter
+     * streak, a soft box a broad faint one): only the coat's crowns catch it, so it shows in broken patches */
     Random rnd(5150);
-    auto c = Point<float>(r.getX() + r.getWidth() * 0.30f, r.getY() + r.getHeight() * 0.22f);
-    const float len = r.getWidth() * 0.28f, wid = r.getHeight() * 0.11f, ang = 0.30f;
+    const float m = jmin(1.0f, std::hypot(current.u, current.v));
+    auto c = Point<float>(r.getCentreX() + LX * r.getWidth() * 0.26f * (0.4f + m), r.getCentreY() + LY * r.getHeight() * 0.36f * (0.4f + m));
+    const float soft = 1.0f - HARD;
+    const float len = r.getWidth() * (0.16f + 0.18f * soft), wid = r.getHeight() * (0.06f + 0.08f * soft);
+    const float ang = std::atan2(LY, LX) + 1.5708f + 0.25f;
+    const float bright = 0.75f + 0.6f * HARD;
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
     g.addTransform(AffineTransform::rotation(ang, c.x, c.y));
-    ColourGradient base(Colours::white.withAlpha(0.16f), c.x, c.y, Colours::transparentWhite, c.x + len, c.y, true);
-    base.addColour(0.5, Colours::white.withAlpha(0.05f));
+    ColourGradient base(Colours::white.withAlpha(0.16f * bright), c.x, c.y, Colours::transparentWhite, c.x + len, c.y, true);
+    base.addColour(0.5, Colours::white.withAlpha(0.05f * bright));
     g.setGradientFill(base);
     g.fillEllipse(c.x - len, c.y - wid, len * 2.0f, wid * 2.0f);
     const int n = (int)(2600.0f / jmax(0.3f, px));
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat() * 2.0f - 1.0f, v = rnd.nextFloat() * 2.0f - 1.0f, e = u * u + v * v;
         if (e > 1.0f) continue;
-        float a = (1.0f - e) * (1.0f - e) * (0.05f + 0.20f * rnd.nextFloat() * rnd.nextFloat());
+        float a = (1.0f - e) * (1.0f - e) * (0.05f + 0.20f * rnd.nextFloat() * rnd.nextFloat()) * bright;
         float s = px * (1.0f + 2.5f * rnd.nextFloat());
-        g.setColour(Colours::white.withAlpha(a));
+        g.setColour(Colours::white.withAlpha(jmin(1.0f, a)));
         g.fillEllipse(c.x + u * len, c.y + v * wid, s * 2.2f, s);
     }
 }
@@ -405,10 +456,6 @@ void rows(int H, const std::function<void(int)> &row)
     work();
     for (auto &t : pool) t.join();
 }
-/* the lamp a broad soft box, not a point: a few directions round it, for soft shadow edges */
-const V3 LAMPS[5] = { nrm({ LX * 0.62f, LY * 0.62f, 0.78f }), nrm({ LX * 0.62f + 0.09f, LY * 0.62f, 0.78f }),
-                      nrm({ LX * 0.62f - 0.09f, LY * 0.62f, 0.78f }), nrm({ LX * 0.62f, LY * 0.62f + 0.09f, 0.78f }),
-                      nrm({ LX * 0.62f, LY * 0.62f - 0.09f, 0.78f }) };
 /* the panel under a solid (heights h(x, y)): how much of the lamp it sees, and how close the solid stands */
 template <typename HF> float panelShade(HF &&h, float x, float y, float Hmax, float reach, int nl)
 {

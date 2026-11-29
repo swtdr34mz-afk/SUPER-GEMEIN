@@ -70,6 +70,19 @@ static juce::File settingsFile()
 {
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("settings.xml");
 }
+double SgProcessor::setting(const char *name, double def)
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return xml->getDoubleAttribute(name, def);
+    return def;
+}
+void SgProcessor::remember(const std::vector<std::pair<const char *, double>> &values)
+{
+    juce::XmlElement xml("SUPERGEMEIN");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    for (auto &v : values) xml.setAttribute(v.first, v.second);
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
 bool SgProcessor::lastHQ()
 {
     if (auto xml = juce::XmlDocument::parse(settingsFile()))
