@@ -224,8 +224,8 @@ void Toggle::mouseUp(const juce::MouseEvent &) { menuClick = false; if (spring) 
 Button::Button(Panel &p, bool dk, juce::String l) : Control(p, [] { return 0; }, std::move(l)), dark(dk) {}
 void Button::paint(juce::Graphics &g)
 {
-    auto b = getLocalBounds().toFloat().reduced(5.0f, 5.0f).translated(0, down ? 0.8f : -0.8f);
-    sg_art::button(g, b, dark, down, hashOf(label, getX(), getY()));
+    auto b = getLocalBounds().toFloat().reduced(8.0f, 8.0f);
+    sg_art::buttonBody(g, b, dark, down, (int)(hashOf(label, getX(), getY()) % 1000000u));
     float y = b.getY() + 8.5f;
     if (leds == 1) sg_art::led(g, { b.getCentreX(), y }, 2.8f, led1 ? led1() : 0.0f);
     else if (leds == 2) {
@@ -697,7 +697,7 @@ Button *Panel::button(bool dark, const char *label, float x, float y, std::funct
     auto p = M(x, y);
     auto *b = new Button(*this, dark, label);
     owned.emplace_back(b); addAndMakeVisible(b); buttons.push_back(b);
-    b->setBounds((int)(p.x - w * 0.5f - 5.0f), (int)(p.y - h * 0.5f - 5.0f), (int)w + 10, (int)h + 10);
+    b->setBounds((int)(p.x - w * 0.5f - 8.0f), (int)(p.y - h * 0.5f - 8.0f), (int)w + 16, (int)h + 16);
     b->onPress = std::move(f);
     return b;
 }
@@ -1446,7 +1446,7 @@ std::vector<std::pair<juce::Rectangle<float>, juce::String>> Panel::controlBoxes
     }
     for (auto *t : toggles) v.push_back({ t->vertical ? juce::Rectangle<float>(20.0f, 34.0f).withCentre(t->getBounds().toFloat().getCentre())
                                                      : juce::Rectangle<float>(34.0f, 20.0f).withCentre(t->getBounds().toFloat().getCentre()), "toggle" });
-    for (auto *b : buttons) v.push_back({ b->getBounds().toFloat().reduced(5.0f), "button " + b->label });
+    for (auto *b : buttons) v.push_back({ b->getBounds().toFloat().reduced(8.0f), "button " + b->label });
     if (encoder) v.push_back({ juce::Rectangle<float>(40.0f, 40.0f).withCentre(encoder->getBounds().toFloat().getCentre()), "encoder" });
     v.push_back({ display.getBounds().toFloat(), "display" });
     return v;

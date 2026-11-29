@@ -16,7 +16,7 @@ downloads are built into it, and the website and the Discord post follow.
 - Arpeggiator and 64-step sequencer per layer: UP, DOWN, U&D, RANDOM, RANGE, CLK DIV, SWING; SEQ REC from the keys, SLIDE, ACCENT, REST, LENGTH; the sequences saved with the project and the presets.
 - CHORUS I, II, I + II and a stereo DELAY per layer (TIME, FEEDBACK to an endless loop, SEND, FREEZE on CC 69).
 - A compact desktop panel (no keys): each layer's row split into the oscillator side and the filter side, the strip in a column at the right, so it fits small screens; the window size is remembered, section zoom on every section's name.
-- White powder-coated steel with the lamp's light and its broken reflection, a few years of wear, slate fields; knobs and fader caps rendered as solid plastic (white for UPPER, cyan for LOWER), chrome bat toggles traced in light (washer, hex nut, threaded bushing, polished lever), larger and bolder print, sharp at any window size.
+- White powder-coated steel with the lamp's light and its broken reflection, a few years of wear, slate fields; knobs, fader caps and buttons rendered as solid plastic (white for UPPER, cyan for LOWER), each with its own slight signs of use and its traced shadow, chrome bat toggles traced in light (washer, hex nut, threaded bushing, polished lever), larger and bolder print, sharp at any window size.
 - The ribbon and the bender to play; a small window names the performance and what you touch.
 - 41 factory performances: pads, keys, brass, leads, basses, arps and sequences.
 - VST3 for Windows, VST3 / AU / Standalone for the Mac, VST3 / LV2 / Standalone for Linux.

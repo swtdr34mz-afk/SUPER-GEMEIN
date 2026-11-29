@@ -493,7 +493,11 @@ void led(juce::Graphics &g, juce::Point<float> c, float r, float on)
 {
     on = juce::jlimit(0.0f, 1.0f, on);
     /* its bezel in the panel, the dome, the glow when lit */
-    g.setColour(Colour(0x50000000)); g.fillEllipse(c.x - r - 0.9f, c.y - r - 0.6f, 2 * r + 1.8f, 2 * r + 1.8f);
+    {   /* its seat: a soft dark ring where it sits in the plastic, the lamp's shadow a hair down and right */
+        juce::ColourGradient seat(Colour(0x5a000000), c.x + 0.3f, c.y + 0.4f, Colour(0x00000000), c.x + 0.3f + r + 1.6f, c.y + 0.4f, true);
+        seat.addColour((double)(r / (r + 1.6f)), Colour(0x48000000));
+        g.setGradientFill(seat); g.fillEllipse(c.x + 0.3f - r - 1.6f, c.y + 0.4f - r - 1.6f, 2 * r + 3.2f, 2 * r + 3.2f);
+    }
     if (on > 0.02f)
         for (int i = 5; i >= 1; i--) { g.setColour(Colour(0xffff2a1a).withAlpha(0.06f * on)); g.fillEllipse(c.x - r - (float)i * 1.1f, c.y - r - (float)i * 1.1f, 2 * r + (float)i * 2.2f, 2 * r + (float)i * 2.2f); }
     juce::ColourGradient lg(Colour(0xffff8a70).withAlpha(0.35f + 0.65f * on), c.x - r * 0.3f, c.y - r * 0.4f,

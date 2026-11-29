@@ -47,6 +47,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone);
 void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone);
 /* a fader cap rendered the same way: its box, the dish across its top, fine ribs, the line moulded in */
 void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float height, Tone tone);
+/* a square button rendered the same way (its shadow, its use): r the cap */
+void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, bool dark, bool down, int seed);
 
 juce::Image knob(float diameter, Tone tone, juce::uint32 variant);   /* a knurled knob, its top without the pointer */
 juce::Image faderCap(Tone tone, juce::uint32 variant);               /* 34 x 26 (the image 40 x 34, the cap centred) */
