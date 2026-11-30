@@ -1,0 +1,404 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::String sgValueText(int i, float v)
+{
+    char t[48];
+    sg_value_text(i, v, t, (int)sizeof t);
+    return juce::String(t);
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout SgProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::vector<float> def((size_t)SG_NPARAM);
+    sg_preset_values(-1, def.data());                   /* (the defaults: the INIT PATCH, what a double-click returns to) */
+    for (int i = 0; i < SG_NPARAM; i++) {
+        const sg_param_t *d = sg_param_info(i);
+        juce::ParameterID id{ paramId(i), 1 };
+        if (d->kind == PK_CHOICE) {
+            juce::StringArray ch;
+            for (int k = 0; k < d->count; k++) {
+                char t[48];
+                sg_value_text(i, (float)k, t, (int)sizeof t);
+                ch.add(t);
+            }
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, ch, (int)def[(size_t)i]));
+        } else if (d->kind == PK_SWITCH) {
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d->name, juce::StringArray{ "OFF", "ON" }, def[(size_t)i] > 0.5f ? 1 : 0));
+        } else {
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                id, d->name, juce::NormalisableRange<float>(0.0f, 1.0f), def[(size_t)i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return sgValueText(i, v); })));
+        }
+    }
+    return layout;
+}
+
+SgProcessor::SgProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "SUPERGEMEIN", createLayout())
+{
+    for (int i = 0; i < SG_NPARAM; i++) {
+        params.push_back(apvts.getParameter(paramId(i)));
+        raw.push_back(apvts.getRawParameterValue(paramId(i)));
+        sent[i] = -1.0f;
+    }
+    for (int m = 0; m < 2; m++) {
+        env1[m].store(0); lfo1[m].store(0); lfo2[m].store(0); dly[m].store(0); meter[m].store(0);
+        seqRecStep[m].store(-1); seqPlayStep[m].store(-1);
+        sg_preset_seq(0, m, &shown[m]);
+    }
+    seqCmds.reserve(256);
+    {   /* a new instance starts with the first performance */
+        std::vector<float> v((size_t)SG_NPARAM);
+        sg_preset_values(0, v.data());
+        for (int i = 0; i < SG_NPARAM; i++) params[(size_t)i]->setValueNotifyingHost(params[(size_t)i]->convertTo0to1(v[(size_t)i]));
+    }
+    engine = sg_new(44100.0f);
+    for (int m = 0; m < 2; m++) sg_seq_set(engine, m, &shown[m]);
+    ui = std::make_shared<juce::SharedResourcePointer<sg_ui::UiResources>>();   /* (the panel drawn now, in the background) */
+    uiScale.store(lastScale());
+    loadUserPresets();
+}
+
+static juce::File settingsFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("settings.xml");
+}
+double SgProcessor::setting(const char *name, double def)
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return xml->getDoubleAttribute(name, def);
+    return def;
+}
+void SgProcessor::remember(const std::vector<std::pair<const char *, double>> &values)
+{
+    juce::XmlElement xml("SUPERGEMEIN");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    for (auto &v : values) xml.setAttribute(v.first, v.second);
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+bool SgProcessor::lastHQ()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return xml->getBoolAttribute("hqGraphics", true);
+    return true;
+}
+void SgProcessor::rememberHQ(bool hq)
+{
+    juce::XmlElement xml("SUPERGEMEIN");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("hqGraphics", hq);
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+float SgProcessor::lastScale()
+{
+    if (auto xml = juce::XmlDocument::parse(settingsFile()))
+        return (float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", 0.56));
+    return 0.56f;
+}
+void SgProcessor::rememberScale(float s)
+{
+    juce::XmlElement xml("GEMEINSETTINGS");
+    if (auto old = juce::XmlDocument::parse(settingsFile())) xml = *old;
+    xml.setAttribute("uiScale", (double)juce::jlimit(0.35f, 1.5f, s));
+    settingsFile().getParentDirectory().createDirectory();
+    xml.writeTo(settingsFile());
+}
+
+SgProcessor::~SgProcessor() { sg_free(engine); }
+
+bool SgProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto out = layouts.getMainOutputChannelSet();
+    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+}
+
+void SgProcessor::prepareToPlay(double sampleRate, int)
+{
+    const juce::ScopedLock sl(stateLock);
+    sg_set_rate(engine, (float)sampleRate);
+    for (int i = 0; i < SG_NPARAM; i++) sent[i] = -1.0f;
+    sendParams(true);
+    keyboardState.reset();
+}
+
+void SgProcessor::sendParams(bool all)
+{
+    for (int i = 0; i < SG_NPARAM; i++) {
+        float v = raw[(size_t)i]->load();
+        if (all || v != sent[i]) { sg_param(engine, i, v); sent[i] = v; }
+    }
+}
+
+void SgProcessor::setValue(int i, float v)
+{
+    auto *p = params[(size_t)i];
+    p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(0.0f, sg_param_max(i), v)));
+}
+
+/* ------------------------------------------------------------------------------- sequences --- */
+static void applyOp(sg_seq_t &s, int op, int step, int value, const sg_seq_t &whole)
+{
+    switch (op) {
+    case SgProcessor::SEQ_FLAG: if (step >= 0 && step < SG_SEQ_STEPS) s.flags[step] ^= (uint8_t)value; break;
+    case SgProcessor::SEQ_LENGTH: s.length = (int8_t)juce::jlimit(1, SG_SEQ_STEPS, value); break;
+    case SgProcessor::SEQ_CLEAR:
+        memset(s.note, -1, sizeof s.note); memset(s.flags, 0, sizeof s.flags); s.length = 16;
+        break;
+    case SgProcessor::SEQ_LOAD: s = whole; break;
+    default: break;
+    }
+}
+void SgProcessor::seqEdit(int layer, SeqOp op, int step, int value, const sg_seq_t *whole)
+{
+    const juce::SpinLock::ScopedLockType l(seqLock);
+    SeqCmd c{ layer & 1, (int)op, step, value, {} };
+    if (whole) c.whole = *whole;
+    if (op != SEQ_REC) applyOp(shown[layer & 1], op, step, value, c.whole);   /* (the panel sees it at once) */
+    else seqRecStep[layer & 1].store(value);
+    if (seqCmds.size() >= 256) seqCmds.erase(seqCmds.begin());
+    seqCmds.push_back(c);
+}
+sg_seq_t SgProcessor::seqShown(int layer)
+{
+    const juce::SpinLock::ScopedLockType l(seqLock);
+    return shown[layer & 1];
+}
+void SgProcessor::applySeqCmds()
+{
+    const juce::SpinLock::ScopedTryLockType l(seqLock);
+    if (!l.isLocked()) return;
+    for (auto &c : seqCmds) {
+        if (c.op == SEQ_REC) { sg_seq_record(engine, c.layer, c.value); continue; }
+        sg_seq_t s;
+        sg_seq_get(engine, c.layer, &s);
+        applyOp(s, c.op, c.step, c.value, c.whole);
+        sg_seq_set(engine, c.layer, &s);
+    }
+    seqCmds.clear();
+}
+
+juce::String SgProcessor::seqToText(const sg_seq_t &s)
+{
+    juce::String t = juce::String((int)s.length);
+    for (int i = 0; i < SG_SEQ_STEPS; i++) {
+        t << ";" << (int)s.flags[i];
+        for (int k = 0; k < SG_SEQ_NOTES; k++) if (s.note[i][k] >= 0) t << "," << (int)s.note[i][k];
+    }
+    return t;
+}
+void SgProcessor::seqFromText(const juce::String &t, sg_seq_t &s)
+{
+    memset(s.note, -1, sizeof s.note); memset(s.flags, 0, sizeof s.flags); s.length = 16;
+    auto steps = juce::StringArray::fromTokens(t, ";", "");
+    if (steps.isEmpty()) return;
+    s.length = (int8_t)juce::jlimit(1, SG_SEQ_STEPS, steps[0].getIntValue());
+    for (int i = 1; i < steps.size() && i <= SG_SEQ_STEPS; i++) {
+        auto f = juce::StringArray::fromTokens(steps[i], ",", "");
+        if (f.isEmpty()) continue;
+        s.flags[i - 1] = (uint8_t)(f[0].getIntValue() & 7);
+        for (int k = 1; k < f.size() && k <= SG_SEQ_NOTES; k++) s.note[i - 1][k - 1] = (int8_t)juce::jlimit(0, 127, f[k].getIntValue());
+    }
+}
+
+/* ------------------------------------------------------------------------------------ MIDI --- */
+void SgProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (m.isNoteOn()) sg_note_on(engine, m.getNoteNumber(), m.getFloatVelocity());
+    else if (m.isNoteOff()) sg_note_off(engine, m.getNoteNumber());
+    else if (m.isPitchWheel()) sg_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);
+    else if (m.isChannelPressure()) sg_pressure(engine, (float)m.getChannelPressureValue() / 127.0f);
+    else if (m.isAftertouch()) sg_poly_pressure(engine, m.getNoteNumber(), (float)m.getAfterTouchValue() / 127.0f);
+    else if (m.isController()) {
+        int cc = m.getControllerNumber(), v = m.getControllerValue();
+        if (cc == 1) sg_modwheel(engine, (float)v / 127.0f);              /* (the bender pushed up: LFO 2's TRIG) */
+        else if (cc == 11) sg_expression(engine, (float)v / 127.0f);
+        else if (cc == 64) sg_sustain(engine, v >= 64);
+        else if (cc == 69) sg_freeze(engine, -1, v >= 64);               /* DELAY FREEZE */
+        else if (cc == 74) sg_brightness(engine, (float)v / 127.0f);     /* (around the LPF fader: never holds it) */
+        else if (cc == 120 || cc == 123) sg_all_off(engine);
+    } else if (m.isAllNotesOff()) sg_all_off(engine);
+}
+
+void SgProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const juce::ScopedTryLock sl(stateLock);
+    int n = buffer.getNumSamples();
+    if (!sl.isLocked()) { buffer.clear(); return; }
+    keyboardState.processNextMidiBuffer(midi, 0, n, true);
+    sendParams(false);
+    applySeqCmds();
+    sg_offline(engine, isNonRealtime() ? 1 : 0);
+    {
+        float bpm = 0.0f; double ppq = 0.0; bool playing = false;
+        if (auto *ph = getPlayHead())
+            if (auto pos = ph->getPosition()) {
+                if (auto b = pos->getBpm()) bpm = (float)*b;
+                if (auto q = pos->getPpqPosition()) ppq = *q;
+                playing = pos->getIsPlaying();
+            }
+        sg_transport(engine, bpm, ppq, playing ? 1 : 0);
+        tempo.store(bpm > 0.0f ? bpm : 30.0f + 270.0f * value(P_TEMPO));
+    }
+    if (panicRequest.exchange(0)) sg_all_off(engine);
+    if (clearFx.exchange(0)) sg_clear_fx(engine);
+    if (uiBendMoved.exchange(0)) { sg_bend(engine, uiBend.load()); sg_modwheel(engine, uiPush.load()); }
+    sg_ribbon(engine, uiRibbonTouched.load(), uiRibbonPos.load());
+
+    float *l = buffer.getWritePointer(0);
+    float *r = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    std::vector<float> tmp;
+    if (!r) { tmp.resize((size_t)n); r = tmp.data(); }
+    int pos = 0;
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > pos) { sg_render(engine, l + pos, r + pos, at - pos); pos = at; }
+        handleMidi(meta.getMessage());
+    }
+    if (pos < n) sg_render(engine, l + pos, r + pos, n - pos);
+    if (buffer.getNumChannels() == 1) for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
+    for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
+    for (int m = 0; m < 2; m++) {
+        env1[m].store(sg_env(engine, m, 0));
+        lfo1[m].store(sg_lfo(engine, m, 0)); lfo2[m].store(sg_lfo(engine, m, 1));
+        dly[m].store(sg_delay_led(engine, m));
+        meter[m].store(sg_level(engine, m));
+        seqPlayStep[m].store(sg_seq_play_step(engine, m));
+    }
+    {   /* (what the panel shows of the sequences: the engine's, recorded into or edited) */
+        const juce::SpinLock::ScopedTryLockType l2(seqLock);
+        if (l2.isLocked() && seqCmds.empty())
+            for (int m = 0; m < 2; m++) { sg_seq_get(engine, m, &shown[m]); seqRecStep[m].store(sg_seq_rec_step(engine, m)); }
+    }
+}
+
+/* -------------------------------------------------------------------------------- programs --- */
+static bool keptOnProgramChange(int i) { return i == P_QUALITY || i == P_VOLUME || i == P_SEL_PORTA || i == P_SEL_DEST; }
+
+void SgProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    program = index;
+    std::vector<float> v((size_t)SG_NPARAM);
+    sg_seq_t s[2];
+    if (index < SG_NPRESETS) { sg_preset_values(index, v.data()); for (int m = 0; m < 2; m++) sg_preset_seq(index, m, &s[m]); }
+    else { auto &u = userPresets[(size_t)(index - SG_NPRESETS)]; v = u.v; s[0] = u.seq[0]; s[1] = u.seq[1]; }
+    for (int i = 0; i < SG_NPARAM; i++) {
+        if (keptOnProgramChange(i)) continue;
+        auto *p = params[(size_t)i];
+        p->setValueNotifyingHost(p->convertTo0to1(v[(size_t)i]));
+    }
+    for (int m = 0; m < 2; m++) seqEdit(m, SEQ_LOAD, 0, 0, &s[m]);
+    clearFx.store(1);                        /* (as the hardware: a new performance starts with an empty delay) */
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+const juce::String SgProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < SG_NPRESETS) return SG_PRESETS[index].name;
+    if (index >= SG_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - SG_NPRESETS)].name;
+    return {};
+}
+
+void SgProcessor::loadPatch(int index, int into)
+{
+    if (index < 0 || index >= getNumPrograms()) return;
+    std::vector<float> v((size_t)SG_NPARAM);
+    sg_seq_t s;
+    if (index < SG_NPRESETS) { sg_preset_values(index, v.data()); sg_preset_seq(index, 0, &s); }
+    else { auto &u = userPresets[(size_t)(index - SG_NPRESETS)]; v = u.v; s = u.seq[0]; }
+    for (int i = 0; i < MP_COUNT; i++) setValue(PP(into, i), v[(size_t)PU(i)]);   /* (a performance's UPPER layer is its patch) */
+    seqEdit(into, SEQ_LOAD, 0, 0, &s);
+}
+
+void SgProcessor::initPatch(int layer)
+{
+    for (int i = 0; i < MP_COUNT; i++) setValue(PP(layer, i), sg_param_info(PP(layer, i))->def);
+    setValue(P_KEYMODE, KM_SINGLE);          /* (as the hardware: the INIT PATCH switches to SINGLE) */
+    setValue(P_LAYER, (float)layer);
+}
+
+juce::File SgProcessor::presetFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("Presets");
+}
+
+void SgProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.gemein");
+    files.sort();
+    std::vector<float> def((size_t)SG_NPARAM);
+    sg_preset_values(-1, def.data());
+    for (auto &f : files)
+        if (auto xml = juce::XmlDocument::parse(f)) {
+            if (!xml->hasTagName("GEMEINPRESET")) continue;
+            UserPreset u;
+            u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
+            u.v.resize((size_t)SG_NPARAM);
+            for (int i = 0; i < SG_NPARAM; i++)
+                u.v[(size_t)i] = juce::jlimit(0.0f, sg_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[(size_t)i]));
+            for (int m = 0; m < 2; m++) seqFromText(xml->getStringAttribute(m ? "seqLower" : "seqUpper"), u.seq[m]);
+            userPresets.push_back(std::move(u));
+        }
+}
+
+int SgProcessor::savePreset(const juce::String &name)
+{
+    auto clean = name.trim().toUpperCase().substring(0, 20);
+    if (clean.isEmpty()) return -1;
+    juce::XmlElement xml("GEMEINPRESET");
+    xml.setAttribute("name", clean);
+    xml.setAttribute("version", 1);
+    for (int i = 0; i < SG_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
+    for (int m = 0; m < 2; m++) xml.setAttribute(m ? "seqLower" : "seqUpper", seqToText(seqShown(m)));
+    auto folder = presetFolder();
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + ".gemein"))) return -1;
+    loadUserPresets();
+    for (size_t i = 0; i < userPresets.size(); i++)
+        if (userPresets[i].name == clean) {
+            program = SG_NPRESETS + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+/* ----------------------------------------------------------------------------------- state --- */
+void SgProcessor::getStateInformation(juce::MemoryBlock &dest)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("program", program);
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    for (int m = 0; m < 2; m++) xml->setAttribute(m ? "seqLower" : "seqUpper", seqToText(seqShown(m)));
+    copyXmlToBinary(*xml, dest);
+}
+
+void SgProcessor::setStateInformation(const void *data, int size)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    if (!xml || !xml->hasTagName(apvts.state.getType())) return;
+    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    uiScale.store((float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
+    for (int m = 0; m < 2; m++)
+        if (xml->hasAttribute(m ? "seqLower" : "seqUpper")) {
+            sg_seq_t s;
+            seqFromText(xml->getStringAttribute(m ? "seqLower" : "seqUpper"), s);
+            seqEdit(m, SEQ_LOAD, 0, 0, &s);
+        }
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+}
+
+juce::AudioProcessorEditor *SgProcessor::createEditor() { return new SgEditor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new SgProcessor(); }
