@@ -242,7 +242,7 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 1960, H = 940;
+    static constexpr int W = 1960, H = 1080;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
     juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
@@ -291,6 +291,7 @@ private:
     void rawText(float x, float y, juce::String s, float size = 10.0f, int just = 1, int style = 0) { texts.push_back({ { x, y }, s, size, just, style }); }
     void buildMod();
     void buildLight();
+    void buildChimera();
     void build();
     void buildRow(int m);
     void paintFace(juce::Graphics &, float density);

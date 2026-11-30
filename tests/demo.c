@@ -184,6 +184,83 @@ int main(void)
         }
         check(d[0] < 1e-5 && d[1] > 0.01, "BINAURAL: a left and a right synth; without it, one");
     }
+    /* MPE: a note's own bend (its member channel) moves only that note */
+    {
+        sg_t *u = sg_new(SR);
+        sg_param(u, PU(MP_D1_WAVE), W1_SINE); sg_param(u, PU(MP_V_BIN), 0); sg_param(u, PU(MP_LPF), 1); sg_param(u, PU(MP_KTRK), KT_OFF);
+        sg_param(u, PU(MP_MIX), 0); sg_param(u, PU(MP_DRIFT), 0);
+        sg_note_on(u, 57, 1);
+        sg_note_bend(u, 57, 12.0f);                                  /* A3 + an octave: 440 Hz */
+        sg_render(u, l, r, SR);
+        int zc = 0; for (int k = SR / 2; k < SR - 1; k++) if (l[k] <= 0 && l[k + 1] > 0) zc++;
+        char what[100]; snprintf(what, sizeof what, "MPE: a note bent an octave on its own: %d Hz", zc * 2);
+        check(abs(zc * 2 - 440) <= 8, what);
+        sg_free(u);
+    }
+    /* CHIMERA: off, its knobs change nothing; on, each of them sounds, nothing runs away */
+    {
+        double ref = 0, off = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            sg_t *u = with_preset(0);
+            if (pass) { sg_param(u, P_FOLD, 1); sg_param(u, P_CRUSH, 1); sg_param(u, P_REV, RV_HALL); sg_param(u, P_XRING, 1); }
+            sg_note_on(u, 60, 0.8f); sg_note_on(u, 64, 0.8f);
+            sg_render(u, l, r, SR);
+            double s = 0; for (int k = 0; k < SR; k++) s += l[k] * l[k];
+            if (pass) off = s; else ref = s;
+            sg_free(u);
+        }
+        check(fabs(off - ref) < 1e-9 * (ref + 1e-9) + 1e-12, "CHIMERA asleep: its knobs change nothing");
+        static const struct { int p; float v; const char *name; } F[] = {
+            { P_XFM, 0.8f, "U>L FM" }, { P_XRING, 0.9f, "RING" }, { P_SCAN, 0.6f, "SCAN" }, { P_SCANMOD, 0.9f, "SCAN LFO" },
+            { P_FMODE, FMD_LP2, "LP 2" }, { P_FMODE, FMD_BP, "BP" }, { P_FMODE, FMD_HP, "HP" }, { P_FOLD, 1.0f, "FOLD" },
+            { P_DIRT, 1.0f, "DIRT" }, { P_CRUSH, 1.0f, "CRUSH" }, { P_REV, RV_PLATE, "PLATE" }, { P_REV, RV_HALL, "HALL" },
+            { P_REV, RV_SHIMMER, "SHIMMER" }, { P_PINGPONG, 1, "PING-PONG" } };
+        for (unsigned i = 0; i < sizeof F / sizeof F[0]; i++) {
+            sg_t *u = with_preset(0);
+            sg_param(u, P_KEYMODE, KM_DUAL); sg_param(u, P_CHIMERA, 1); sg_param(u, F[i].p, F[i].v);
+            sg_param(u, PU(MP_D1_WAVE), W1_ALT); sg_param(u, P_REVMIX, 0.6f); sg_param(u, P_REVSIZE, 1.0f);
+            sg_note_on(u, 48, 1); sg_note_on(u, 60, 0.9f); sg_note_on(u, 67, 0.9f);
+            sg_render(u, l, r, SR * 2);
+            int bad = 0; double s = 0, pk = 0;
+            for (int k = 0; k < SR * 2; k++) { if (!isfinite(l[k]) || !isfinite(r[k])) bad = 1; s += l[k] * l[k]; if (fabs(l[k]) > pk) pk = fabs(l[k]); }
+            double rm = sqrt(s / (SR * 2));
+            char what[120]; snprintf(what, sizeof what, "CHIMERA %s: rms %.3f, peak %.2f", F[i].name, rm, pk);
+            check(!bad && rm > 0.01 && pk < 1.0, what);
+            sg_free(u);
+        }
+        /* the reverb's tail, a second after the keys are let go */
+        double tail[2];
+        for (int rv = 0; rv < 2; rv++) {
+            sg_t *u = with_preset(0);
+            sg_param(u, P_CHIMERA, 1); sg_param(u, P_REV, rv ? RV_HALL : RV_OFF); sg_param(u, P_REVMIX, 0.7f); sg_param(u, P_REVSIZE, 1.0f);
+            sg_param(u, PU(MP_DL_SEND), 0); sg_param(u, PL(MP_DL_SEND), 0); sg_param(u, PU(MP_E2_R), 0.2f); sg_param(u, PL(MP_E2_R), 0.2f);
+            sg_param(u, PU(MP_E2_A), 0); sg_param(u, PL(MP_E2_A), 0);
+            sg_note_on(u, 60, 1); sg_render(u, l, r, SR / 2); sg_note_off(u, 60);
+            sg_render(u, l, r, SR * 2);
+            double s = 0; for (int k = SR; k < SR + SR / 2; k++) s += l[k] * l[k];
+            tail[rv] = sqrt(s / (SR / 2));
+            sg_free(u);
+        }
+        char what[100]; snprintf(what, sizeof what, "CHIMERA HALL: a tail after the release (%.4f against %.4f)", tail[1], tail[0]);
+        check(tail[1] > 0.005 && tail[1] > tail[0] * 10.0, what);
+    }
+    /* RIBBON HOLD: the bend stays when the finger lifts */
+    {
+        float got[2];
+        for (int h = 0; h < 2; h++) {
+            sg_t *u = sg_new(SR);
+            sg_param(u, PU(MP_D1_WAVE), W1_SINE); sg_param(u, PU(MP_V_BIN), 0); sg_param(u, PU(MP_MIX), 0); sg_param(u, PU(MP_DRIFT), 0);
+            sg_param(u, P_RIBHOLD, (float)h);
+            sg_note_on(u, 57, 1);
+            sg_ribbon(u, 1, 0.2f); sg_render(u, l, r, SR / 10); sg_ribbon(u, 1, 0.2f + 1.0f / 12.0f * 12.0f / 12.0f * 12.0f / 12.0f);
+            sg_render(u, l, r, SR); sg_ribbon(u, 0, 0); sg_render(u, l, r, SR * 2);
+            int zc = 0; for (int k = SR; k < 2 * SR - 1; k++) if (l[k] <= 0 && l[k + 1] > 0) zc++;
+            got[h] = (float)zc;
+            sg_free(u);
+        }
+        char what[100]; snprintf(what, sizeof what, "RIBBON HOLD: let go, the bend stays (%.0f Hz against %.0f Hz)", got[1], got[0]);
+        check(got[0] > 200 && got[0] < 240 && got[1] > 225, what);
+    }
     /* the SUB: an octave under DDS 1 */
     {
         sg_t *u = sg_new(SR);

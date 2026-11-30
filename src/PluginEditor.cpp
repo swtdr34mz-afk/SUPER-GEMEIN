@@ -1119,6 +1119,7 @@ void Panel::build()
     }
 
     buildLight();
+    buildChimera();
 
     /* the sections a click on their name shows large */
     auto zoom = [this](juce::Rectangle<float> area, const char *t, float x, float y) {
@@ -1134,6 +1135,7 @@ void Panel::build()
     zoom({ 640, 418, 692, 136 }, "ARPEGGIATOR / SEQUENCER", 1079, 428);
     zooms.push_back({ { 1292, 402, 656, 168 }, "MOD ASSIGN", 1620, 410 });
     zoom({ 12, 680, 376, 250 }, "LFO 2", 139, 684);
+    zooms.push_back({ { 12, 942, 1936, 134 }, "CHIMERA", 200, 984 });
     /* the knobs played most: the coat polished round them (the cutoffs, the resonances, the mixes) */
     for (auto *f : faders)
         if (f->label == "LPF" || f->label == "RES") played.push_back(f->getBounds().toFloat().getCentre().translated(0, 6));
@@ -1205,6 +1207,58 @@ void Panel::buildMod()
     wv->led1 = [this] { return mode == WAVE && waveCh == 0 ? 1.0f : 0.0f; };
     wv->led2 = [this] { return mode == WAVE && waveCh == 1 ? 1.0f : 0.0f; };
     rawText(1890, 558, "WAVE A / B", 7.5f);
+}
+
+/* ------------------------------------------------------------------------------- CHIMERA --- */
+/* the strip along the bottom (the plugin's own): CHIMERA wakes the monster - the twins talking to each other, the
+ * waves scanned, the filter's other modes and the folder, DIRT and CRUSH, a reverb, the delay crossing over; and,
+ * always, the ribbon's HOLD and MPE */
+void Panel::buildChimera()
+{
+    auto G = [](int p) { return [p] { return p; }; };
+    slates.push_back({ 12, 942, 1936, 132 });
+    rawText(200, 984, "CHIMERA", 26.0f, 1, 1);
+    rawText(200, 1018, "the twins awake  -  the monster mode", 8.5f, 1, 1);
+    rawText(200, 1036, "(off: the synth as it was built)", 7.5f, 1, 1);
+    auto *b = button(true, "CHIMERA", 466, 1004, [this] {
+        int i = P_CHIMERA;
+        proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); repaint();
+    }, 34, 44);
+    b->led1 = [this] { return proc.value(P_CHIMERA) > 0.5f ? 1.0f : 0.0f; };
+    rawText(466, 960, "WAKE", 8.0f, 1, 1);
+    rawText(466, 1050, "ON / OFF", 9.0f, 1, 1);
+    auto kn = [&](int p, const char *label, float x, float d = 32.0f) {
+        auto *k = knob(G(p), label, x, 1004, d, sg_art::CYAN);
+        rawText(x, 1050, label, 9.5f, 1, 1);
+        return k;
+    };
+    heads.push_back({ "TWINS", 530, 826, 960, true });
+    kn(P_XFM, "U>L FM", 576); kn(P_XRING, "RING", 678); kn(P_MORPH, "MORPH", 780);
+    heads.push_back({ "SCAN", 846, 1034, 960, true });
+    kn(P_SCAN, "SCAN", 892); kn(P_SCANMOD, "SCAN LFO", 988);
+    heads.push_back({ "FILTER", 1054, 1262, 960, true });
+    {
+        auto *m = kn(P_FMODE, "MODE", 1106, 28.0f);
+        m->rotary = true; m->sweep = 0.5f;
+        rotaryMarks.push_back({ m, { "LP4", "LP2", "BP", "HP" } });
+    }
+    kn(P_FOLD, "FOLD", 1214);
+    heads.push_back({ "DIRT", 1282, 1462, 960, true });
+    kn(P_DIRT, "DIRT", 1326); kn(P_CRUSH, "CRUSH", 1418);
+    heads.push_back({ "SPACE", 1482, 1806, 960, true });
+    {
+        auto *r = kn(P_REV, "REVERB", 1532, 28.0f);
+        r->rotary = true; r->sweep = 0.5f;
+        rotaryMarks.push_back({ r, { "OFF", "PLT", "HALL", "SHIM" } });
+    }
+    kn(P_REVSIZE, "SIZE", 1624); kn(P_REVMIX, "MIX", 1702);
+    toggle(G(P_PINGPONG), 1766, 1002, 2, true, { "ON", "OFF" }, true);
+    rawText(1772, 1050, "PING-PONG", 8.5f, 1, 1);
+    heads.push_back({ "PLAY", 1826, 1946, 960, true });
+    toggle(G(P_RIBHOLD), 1846, 1002, 2, true, { "ON", "OFF" }, true);
+    rawText(1852, 1050, "RIB HOLD", 8.5f, 1, 1);
+    toggle(G(P_MPE), 1906, 1002, 2, true, { "ON", "OFF" }, true);
+    rawText(1912, 1050, "MPE", 9.0f, 1, 1);
 }
 
 /* ---------------------------------------------------------------------------------- the light --- */
@@ -1339,6 +1393,19 @@ void LightKnob::mouseDoubleClick(const juce::MouseEvent &)
  * LEDs' and the window's glow on the coat */
 void Panel::paintOverChildren(juce::Graphics &g)
 {
+    {   /* CHIMERA: asleep, its sections dimmed; awake, a cyan glow round its button and along the strip */
+        const bool awake = proc.value(P_CHIMERA) > 0.5f;
+        if (!awake) {
+            g.setColour(Colour(0xff0c0d10).withAlpha(0.42f));
+            g.fillRoundedRectangle(juce::Rectangle<float>(526.0f, 946.0f, 1284.0f, 124.0f), 6.0f);
+        } else {
+            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 466.0f, 1004.0f, Colour(0x002ef0ff), 466.0f + 70.0f, 1004.0f, true);
+            g.setGradientFill(gl); g.fillEllipse(396.0f, 934.0f, 140.0f, 140.0f);
+            g.setColour(Colour(0xff2ef0ff).withAlpha(0.55f));
+            g.fillRect(14.0f, 942.0f, 1932.0f, 1.2f);
+            g.fillRect(14.0f, 1073.0f, 1932.0f, 1.2f);
+        }
+    }
     const auto &L = sg_art::light();
     const float u = lampDragging ? lampPreview.x : L.u, v = lampDragging ? lampPreview.y : L.v;
     const auto r = juce::Rectangle<float>(0, 0, (float)W, (float)H);
@@ -1352,7 +1419,7 @@ void Panel::paintOverChildren(juce::Graphics &g)
     }
     if (L.room < 0.999f) {
         float d = 1.0f - L.room;
-        juce::ColourGradient dg(Colour(0xff0a0806).withAlpha(d * 0.28f), pool.x, pool.y, Colour(0xff0a0806).withAlpha(d * 0.92f),
+        juce::ColourGradient dg(Colour(0xff0a0806).withAlpha(juce::jmin(0.5f, d * 0.45f)), pool.x, pool.y, Colour(0xff0a0806).withAlpha(juce::jmin(0.9f, d * 1.18f)),
                                 pool.x + (float)W * (0.55f + 0.3f * (1.0f - m)), pool.y, true);
         g.setGradientFill(dg); g.fillRect(r);
     }

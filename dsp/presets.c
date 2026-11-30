@@ -21,6 +21,30 @@
 
 static const sg_set_t S_INIT[] = { E };
 
+/* ------------------------------------------------------------- CHIMERA (0.2.0) --- */
+#define CH G(P_CHIMERA, 1)
+static const sg_set_t S_TWINSTORM[] = {      /* the upper twin rings and drives the lower one's filter */
+    CH, DUAL, U(MP_D1_WAVE, W1_SAW), U(MP_SUPER, SU_HALF), U(MP_DETUNE, 0.45f), U(MP_LPF, 0.66f), EU2(0.3f, 0.7f, 0.8f, 0.6f),
+    L(MP_D1_WAVE, W1_SAW), L(MP_D1_RANGE, R1_16), L(MP_LPF, 0.48f), L(MP_RES, 0.45f), EL2(0.3f, 0.7f, 0.85f, 0.6f),
+    G(P_XFM, 0.45f), G(P_XRING, 0.3f), G(P_DIRT, 0.35f), G(P_REV, RV_PLATE), G(P_REVMIX, 0.2f), E };
+static const sg_set_t S_SHIMHALL[] = {       /* a slow super-saw pad in the shimmer: octaves rising out of the tail */
+    CH, U(MP_SUPER, SU_ON), U(MP_DETUNE, 0.5f), U(MP_LPF, 0.62f), U(MP_RES, 0.12f), EU2(0.74f, 0.7f, 0.9f, 0.84f),
+    U(MP_CH1, 1), G(P_REV, RV_SHIMMER), G(P_REVSIZE, 0.75f), G(P_REVMIX, 0.38f), E };
+static const sg_set_t S_FOLDBASS[] = {       /* a square folded hard, the 2-pole filter, a short pluck */
+    CH, U(MP_D1_WAVE, W1_SQUARE), U(MP_D1_RANGE, R1_16), U(MP_LPF, 0.54f), U(MP_RES, 0.3f), U(MP_F_ENV, 0.72f),
+    EU1(0.2f, 0.52f, 0.2f, 0.4f), EU2(0.2f, 0.6f, 0.8f, 0.4f), G(P_FMODE, FMD_LP2), G(P_FOLD, 0.55f), G(P_DIRT, 0.25f), E };
+static const sg_set_t S_CRUSHCHOIR[] = {     /* the choir, through the crusher and the ping-pong */
+    CH, U(MP_D1_WAVE, W1_ALT), U(MP_LPF, 0.64f), EU2(0.6f, 0.7f, 0.85f, 0.75f), U(MP_DL_SEND, 0.4f), U(MP_DL_TIME, 0.8f),
+    U(MP_DL_FB, 0.45f), U(MP_VCA_LEVEL, 0.9f), G(P_CRUSH, 0.42f), G(P_PINGPONG, 1), G(P_REV, RV_HALL), G(P_REVMIX, 0.22f), E };
+static const sg_set_t S_MORPHPAD[] = {       /* two different twins, MORPH halfway: a third sound between them */
+    CH, DUAL, U(MP_D1_WAVE, W1_SAW), U(MP_LPF, 0.72f), U(MP_RES, 0.2f), EU2(0.68f, 0.7f, 0.9f, 0.8f),
+    L(MP_D1_WAVE, W1_SQUARE), L(MP_LPF, 0.5f), L(MP_RES, 0.5f), EL2(0.72f, 0.7f, 0.85f, 0.8f), L(MP_VCA_LEVEL, 0.6f),
+    G(P_MORPH, 0.5f), G(P_REV, RV_HALL), G(P_REVMIX, 0.28f), E };
+static const sg_set_t S_SCANBELLS[] = {      /* the 32 alt waves scanned by the LFO, the band-pass ringing */
+    CH, U(MP_D1_WAVE, W1_ALT), U(MP_LPF, 0.68f), U(MP_RES, 0.35f), EU2(0.2f, 0.74f, 0.3f, 0.76f), U(MP_L1_RATE, 0.4f),
+    U(MP_VCA_LEVEL, 0.9f), G(P_SCAN, 0.3f), G(P_SCANMOD, 0.55f), G(P_FMODE, FMD_BP), G(P_REV, RV_PLATE), G(P_REVMIX, 0.3f), E };
+#undef CH
+
 /* -------------------------------------------------------------------- A: PADS --- */
 static const sg_set_t S_GEMEIN[] = {         /* the signature: two binaural super-saw layers, wide and slow */
     DUAL, U(MP_SUPER, SU_ON), U(MP_DETUNE, 0.55f), U(MP_MIX, 0.3f), U(MP_D2_WAVE, W2_SQUARE), U(MP_D2_RANGE, R2_16),
@@ -223,6 +247,9 @@ const sg_preset_t SG_PRESETS[] = {
     { "SEQ PULSE", "SEQ", S_SEQPULSE, { Q_PULSE, 0 } }, { "LOOP PERC", "MOTION", S_LOOPPERC, { 0, 0 } },
     { "HF DRONE", "DRONE", S_HFDRONE, { 0, 0 } },       { "METAL RAIN", "MOTION", S_METALRAIN, { 0, 0 } },
     { "FREEZE PAD", "FX", S_FREEZEPAD, { 0, 0 } },      { "WIND", "FX", S_WIND, { 0, 0 } },
+    { "TWIN STORM", "CHIMERA", S_TWINSTORM, { 0, 0 } }, { "SHIMMER HALL", "CHIMERA", S_SHIMHALL, { 0, 0 } },
+    { "FOLD BASS", "CHIMERA", S_FOLDBASS, { 0, 0 } },   { "CRUSHED CHOIR", "CHIMERA", S_CRUSHCHOIR, { 0, 0 } },
+    { "MORPH PAD", "CHIMERA", S_MORPHPAD, { 0, 0 } },   { "SCAN BELLS", "CHIMERA", S_SCANBELLS, { 0, 0 } },
     { "INIT", "INIT", S_INIT, { 0, 0 } },
 };
 const int SG_NPRESETS = (int)(sizeof SG_PRESETS / sizeof SG_PRESETS[0]);

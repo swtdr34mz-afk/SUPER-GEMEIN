@@ -69,8 +69,22 @@ Schatten, Glanz und Spiegelung neu gezeichnet. Doppelklick: zurück zur Szene. *
   Parameter (MIDI Learn, Automation …). **CC 74** verschiebt den LPF beider Schichten um die Faderstellung herum,
   **CC 69** ist DELAY FREEZE, Poly-Aftertouch wird verstanden.
 
+**CHIMERA** (die Leiste unten, ab 0.2.0): der Monster-Modus. Der Knopf **WAKE** schaltet ihn ein (er leuchtet
+cyan); ausgeschaltet klingt der Synth genau wie vorher, und die Regler der Leiste sind abgedunkelt.
+- **TWINS:** **U>L FM** – die UPPER-Schicht bewegt das Filter der LOWER-Schicht. **RING** – beide Schichten
+  ringmoduliert. **MORPH** – die Regler der UPPER-Schicht gleiten zu denen der LOWER-Schicht (halb: ein dritter Klang).
+- **SCAN:** fährt DDS 1 durch die 32 Alternativwellen (der WAVE-Schalter von DDS 1 ganz rechts), **SCAN LFO** bewegt
+  das von selbst.
+- **FILTER:** **MODE** LP4 / LP2 / BP / HP, **FOLD** faltet die Welle vor dem Filter.
+- **DIRT:** Band-Sättigung, **CRUSH:** weniger Bits und Abtastrate.
+- **SPACE:** Hall (**PLATE**, **HALL**, **SHIMMER** mit Oktaven im Nachhall), **SIZE**, **MIX**, und **PING-PONG** für
+  das Delay.
+- **PLAY** (gilt auch ohne CHIMERA): **RIB HOLD** – das Ribbon hält die Tonhöhe, wenn man loslässt. **MPE** – für
+  MPE-Controller (Roli, Linnstrument, Osmose …): jede Note ihre eigene Tonhöhe (±48 Halbtöne), ihr Druck und ihr
+  Slide (CC 74 öffnet das Filter dieser einen Note).
+
 **Section zoom:** click a section's name (LFO 1, DDS MODULATOR, OSCILLATORS, VCF, VCA, ENVELOPES, ARPEGGIATOR /
-SEQUENCER, MOD ASSIGN, LFO 2) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its
+SEQUENCER, MOD ASSIGN, LFO 2, CHIMERA) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its
 name again brings the whole panel back.
 
 ## Building
