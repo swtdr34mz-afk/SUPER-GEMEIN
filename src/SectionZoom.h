@@ -267,15 +267,13 @@ private:
         const float s = scale();
         if (section < 0)
             return juce::AffineTransform::scale(s);
-        /* the section (and a margin) as large as the window allows, in its middle; at most 3.5 times the panel's size;
-         * at the panel's edge the panel still fills the window (nothing beyond it), the section a little off centre */
+        /* the section (and a margin) as large as the window allows, in its middle; at most 5 times the panel's size;
+         * a section at the panel's edge in the middle too (the veil covers what lies beyond the panel) */
         auto r = shown(section).expanded(14.0f);
         const float ew = (float)editor.getWidth(), eh = (float)editor.getHeight();
-        float z = juce::jmin(ew / r.getWidth(), eh / r.getHeight(), s * 3.5f);
+        float z = juce::jmin(ew / r.getWidth(), eh / r.getHeight(), s * 5.0f);
         float tx = (ew - r.getWidth() * z) * 0.5f - r.getX() * z;
         float ty = (eh - r.getHeight() * z) * 0.5f - r.getY() * z;
-        tx = juce::jlimit(juce::jmin(0.0f, ew - W * z), 0.0f, tx);
-        ty = juce::jlimit(juce::jmin(0.0f, eh - H * z), 0.0f, ty);
         return juce::AffineTransform::scale(z).translated(tx, ty);
     }
     void setMoving(bool m)

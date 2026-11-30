@@ -83,9 +83,10 @@ cyan); ausgeschaltet klingt der Synth genau wie vorher, und die Regler der Leist
   MPE-Controller (Roli, Linnstrument, Osmose …): jede Note ihre eigene Tonhöhe (±48 Halbtöne), ihr Druck und ihr
   Slide (CC 74 öffnet das Filter dieser einen Note).
 
-**Section zoom:** click a section's name (LFO 1, DDS MODULATOR, OSCILLATORS, VCF, VCA, ENVELOPES, ARPEGGIATOR /
-SEQUENCER, MOD ASSIGN, LFO 2, CHIMERA) and that section fills the window, sharp and fully playable. The X, ESC, a click beside it or on its
-name again brings the whole panel back.
+**Section zoom:** click a section's name (every section has one: LFO 1, DDS MODULATOR, OSCILLATORS, MIXER, VCF, VCA,
+ENVELOPES, DLY, CHORUS, HOLD, KEYBOARD, LAYER, VOICE ASSIGN, ARPEGGIATOR / SEQUENCER, MOD ASSIGN, LFO 2, PORTAMENTO,
+DELAY, LIGHT, and in CHIMERA its name, TWINS, SCAN, FILTER, DIRT, SPACE, PLAY) and that section fills the middle of the
+window, sharp and fully playable. The X, ESC, a click beside it or on its name again brings the whole panel back.
 
 ## Building
 

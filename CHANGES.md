@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.1
+- Section zoom on every section: besides LFO 1, DDS MODULATOR, OSCILLATORS, VCF, VCA, ENVELOPES, ARPEGGIATOR / SEQUENCER, MOD ASSIGN and LFO 2 now also MIXER, DLY, CHORUS, HOLD, KEYBOARD, LAYER, VOICE ASSIGN, PORTAMENTO, DELAY, LIGHT and each part of CHIMERA (TWINS, SCAN, FILTER, DIRT, SPACE, PLAY).
+- A zoomed section always sits in the middle of the window, small sections up to five times their size.
+- The ARPEGGIATOR / SEQUENCER zoom shows exactly that section.
+
 ## 0.2.0
 - CHIMERA: a new strip along the bottom of the panel. One button wakes the monster mode; off, the synth plays exactly as before.
 - TWINS: U>L FM (the upper layer sweeps the lower layer's filter), RING (the two layers ring-modulated) and MORPH (the upper layer's knobs and faders glide towards the lower layer's).

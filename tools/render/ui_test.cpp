@@ -33,6 +33,31 @@ int main()
         SgEditor ed(proc);
         check(std::abs(ed.getWidth() - W * 9 / 10) <= 2, "a new instance: the size last used (90 %)");
     }
+    {   /* section zoom: every section's name zooms it, large and whole in the window; again: back */
+        SgProcessor proc;
+        SgEditor ed(proc);
+        ed.setSize(W, sg_ui::Panel::H);
+        auto &z = ed.getZoom();
+        auto &secs = z.getSections();
+        int good = 0;
+        for (int i = 0; i < (int)secs.size(); i++) {
+            z.zoomTo(i);
+            for (int k = 0; k < 30 && ed.getPanel().getTransform().mat00 < 1.01f; k++) juce::Thread::sleep(10), z.resized();
+            auto m = ed.getPanel().getTransform();
+            auto r = secs[(size_t)i].area.transformedBy(m);
+            bool ok = m.mat00 > 1.2f && ed.getLocalBounds().toFloat().expanded(2.0f).contains(r);
+            if (!ok) std::printf("    section %d %s: scale %.2f, shown %s\n", i, secs[(size_t)i].area.toString().toRawUTF8(), m.mat00, r.toString().toRawUTF8());
+            if (auto *dir = std::getenv("SG_ZOOMSHOT")) {
+                auto img = ed.createComponentSnapshot(ed.getLocalBounds(), true, 0.5f);
+                juce::File f(juce::String(dir) + "/zoom" + juce::String(i).paddedLeft('0', 2) + ".png");
+                f.deleteFile(); juce::FileOutputStream os(f); juce::PNGImageFormat().writeImageToStream(img, os);
+            }
+            z.zoomTo(i);
+            good += ok;
+        }
+        check(secs.size() >= 25 && good == (int)secs.size(), (juce::String("section zoom: ") + juce::String(good) + " of " + juce::String((int)secs.size()) + " sections shown large and whole").toRawUTF8());
+        check(ed.getPanel().getTransform().mat00 < 1.01f, "section zoom: its name again, the whole panel back");
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

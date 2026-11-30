@@ -46,6 +46,10 @@ int main(int argc, char **argv)
             for (auto &p : pb)
                 if (!juce::Rectangle<float>(4, 4, (float)sg_ui::Panel::W - 8, (float)sg_ui::Panel::H - 8).contains(p.first)) { n++; std::cout << "off the panel: '" << p.second << "'\n"; }
             std::cout << "overlaps: " << n << "\n";
+            if (std::getenv("SG_DUMP")) {
+                for (auto &p : pb) std::cout << "print '" << p.second << "' " << p.first.toString() << "\n";
+                for (auto &z : panel.zoomSections()) std::cout << "zoom " << z.area.toString() << " title " << z.tab.toString() << "\n";
+            }
             overlaps = n;
         }
         auto img = panel.createComponentSnapshot(panel.getLocalBounds(), true, scale);
