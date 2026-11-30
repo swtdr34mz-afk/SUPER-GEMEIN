@@ -1352,7 +1352,7 @@ void Panel::paintOverChildren(juce::Graphics &g)
     }
     if (L.room < 0.999f) {
         float d = 1.0f - L.room;
-        juce::ColourGradient dg(Colour(0xff0a0806).withAlpha(d * 0.28f), pool.x, pool.y, Colour(0xff0a0806).withAlpha(d * 0.92f),
+        juce::ColourGradient dg(Colour(0xff0a0806).withAlpha(juce::jmin(0.5f, d * 0.45f)), pool.x, pool.y, Colour(0xff0a0806).withAlpha(juce::jmin(0.9f, d * 1.18f)),
                                 pool.x + (float)W * (0.55f + 0.3f * (1.0f - m)), pool.y, true);
         g.setGradientFill(dg); g.fillRect(r);
     }
