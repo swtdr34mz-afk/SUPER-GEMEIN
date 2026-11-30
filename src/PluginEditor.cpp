@@ -1131,11 +1131,30 @@ void Panel::build()
     zoom({ 1064, 52, 314, 344 }, "OSCILLATORS", 1221, 217);
     zoom({ 1460, 52, 394, 344 }, "VCF", 1656, 217);
     zoom({ 1856, 52, 188, 344 }, "VCA", 1951, 217);
-    zoom({ 2046, 52, 494, 344 }, "ENVELOPES", 2250, 217);
-    zoom({ 640, 418, 692, 136 }, "ARPEGGIATOR / SEQUENCER", 1079, 428);
-    zooms.push_back({ { 1292, 402, 656, 168 }, "MOD ASSIGN", 1620, 410 });
-    zoom({ 12, 680, 376, 250 }, "LFO 2", 139, 684);
-    zooms.push_back({ { 12, 942, 1936, 134 }, "CHIMERA", 200, 984 });
+    /* (the rest placed where the panel shows them: their names' centres, the areas round what they hold) */
+    auto at = [this](juce::Rectangle<float> area, const char *t, float x, float y) { zooms.push_back({ area, t, x, y }); };
+    at({ 716, 465, 452, 344 }, "ENVELOPES", 945, 630);
+    at({ 1162, 120, 100, 344 }, "MIXER", 1208, 285);
+    at({ 1176, 465, 92, 344 }, "DLY", 1224, 630);
+    at({ 796, 4, 140, 104 }, "CHORUS", 866, 16);
+    at({ 1294, 118, 120, 138 }, "HOLD", 1358, 130);
+    at({ 1416, 118, 160, 138 }, "KEYBOARD", 1497, 130);
+    at({ 1577, 118, 134, 138 }, "LAYER", 1644, 130);
+    at({ 1714, 118, 236, 138 }, "VOICE ASSIGN", 1809, 130);
+    at({ 1298, 258, 508, 140 }, "ARPEGGIATOR / SEQUENCER", 1559, 270);
+    at({ 1292, 402, 656, 168 }, "MOD ASSIGN", 1620, 410);
+    at({ 1296, 576, 376, 250 }, "LFO 2", 1423, 580);
+    at({ 1296, 830, 380, 108 }, "PORTAMENTO", 1538, 916);
+    at({ 1680, 580, 268, 150 }, "DELAY", 1811, 596);
+    at({ 1680, 730, 268, 206 }, "LIGHT", 1821, 744);
+    /* CHIMERA: the strip is wide, so each of its parts on its own */
+    at({ 12, 942, 512, 134 }, "CHIMERA", 200, 984);
+    at({ 526, 944, 304, 130 }, "TWINS", 678, 960);
+    at({ 842, 944, 196, 130 }, "SCAN", 940, 960);
+    at({ 1050, 944, 216, 130 }, "FILTER", 1158, 960);
+    at({ 1278, 944, 188, 130 }, "DIRT", 1372, 960);
+    at({ 1478, 944, 332, 130 }, "SPACE", 1644, 960);
+    at({ 1822, 944, 128, 130 }, "PLAY", 1886, 960);
     /* the knobs played most: the coat polished round them (the cutoffs, the resonances, the mixes) */
     for (auto *f : faders)
         if (f->label == "LPF" || f->label == "RES") played.push_back(f->getBounds().toFloat().getCentre().translated(0, 6));

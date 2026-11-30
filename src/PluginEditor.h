@@ -313,6 +313,7 @@ public:
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff1a1b1d)); }
     sg_ui::Panel &getPanel() { return panel; }
+    szoom::Driver &getZoom() { return zoom; }
 private:
     SgProcessor &proc;
     juce::SharedResourcePointer<sg_ui::UiResources> resources;
