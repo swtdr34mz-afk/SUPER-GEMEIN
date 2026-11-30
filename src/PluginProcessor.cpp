@@ -131,8 +131,14 @@ void SgProcessor::prepareToPlay(double sampleRate, int)
 
 void SgProcessor::sendParams(bool all)
 {
+    /* CHIMERA's MORPH: the upper layer's knobs and faders on their way to the lower layer's (switches stay) */
+    const float morph = raw[(size_t)P_CHIMERA]->load() > 0.5f ? raw[(size_t)P_MORPH]->load() : 0.0f;
     for (int i = 0; i < SG_NPARAM; i++) {
         float v = raw[(size_t)i]->load();
+        if (morph > 0.0f && i < MP_COUNT && i < MP_MX0) {
+            auto k = sg_param_info(i)->kind;
+            if (k == PK_KNOB || k == PK_BIPOLAR) v += (raw[(size_t)PL(i)]->load() - v) * morph;
+        }
         if (all || v != sent[i]) { sg_param(engine, i, v); sent[i] = v; }
     }
 }
@@ -211,6 +217,29 @@ void SgProcessor::seqFromText(const juce::String &t, sg_seq_t &s)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void SgProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* MPE (lower zone): channel 1 the whole instrument's, 2..16 one note each - its bend (48 semitones), its
+       pressure, its slide (CC 74) */
+    const int ch = m.getChannel();
+    if (raw[(size_t)P_MPE]->load() > 0.5f && ch >= 2 && ch <= 16) {
+        if (m.isNoteOn()) {
+            mpeNote[ch] = m.getNoteNumber();
+            sg_note_bend(engine, mpeNote[ch], mpeBend[ch]);
+            sg_note_slide(engine, mpeNote[ch], mpeSlide[ch]);
+            sg_note_on(engine, m.getNoteNumber(), m.getFloatVelocity());
+        } else if (m.isNoteOff()) {
+            sg_note_off(engine, m.getNoteNumber());
+            if (mpeNote[ch] == m.getNoteNumber()) mpeNote[ch] = -1;
+        } else if (m.isPitchWheel()) {
+            mpeBend[ch] = (float)(m.getPitchWheelValue() - 8192) / 8192.0f * 48.0f;
+            if (mpeNote[ch] >= 0) sg_note_bend(engine, mpeNote[ch], mpeBend[ch]);
+        } else if (m.isChannelPressure()) {
+            if (mpeNote[ch] >= 0) sg_poly_pressure(engine, mpeNote[ch], (float)m.getChannelPressureValue() / 127.0f);
+        } else if (m.isController() && m.getControllerNumber() == 74) {
+            mpeSlide[ch] = (float)m.getControllerValue() / 127.0f;
+            if (mpeNote[ch] >= 0) sg_note_slide(engine, mpeNote[ch], mpeSlide[ch]);
+        } else if (m.isController() && (m.getControllerNumber() == 120 || m.getControllerNumber() == 123)) sg_all_off(engine);
+        return;
+    }
     if (m.isNoteOn()) sg_note_on(engine, m.getNoteNumber(), m.getFloatVelocity());
     else if (m.isNoteOff()) sg_note_off(engine, m.getNoteNumber());
     else if (m.isPitchWheel()) sg_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);

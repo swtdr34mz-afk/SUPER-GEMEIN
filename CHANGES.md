@@ -4,6 +4,19 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.0
+- CHIMERA: a new strip along the bottom of the panel. One button wakes the monster mode; off, the synth plays exactly as before.
+- TWINS: U>L FM (the upper layer sweeps the lower layer's filter), RING (the two layers ring-modulated) and MORPH (the upper layer's knobs and faders glide towards the lower layer's).
+- SCAN: sweeps DDS 1 through the 32 alternative waves, with SCAN LFO moving it on its own (DDS 1's wave switch on ALT).
+- FILTER: MODE LP4 / LP2 / BP / HP from the same 4-pole core, and FOLD, a wavefolder before the filter.
+- DIRT (tape-style saturation) and CRUSH (fewer bits, lower sample rate).
+- SPACE: a reverb (PLATE, HALL, SHIMMER) with SIZE and MIX, and the delay as PING-PONG.
+- PLAY: RIBBON HOLD keeps the ribbon's bend after you let go; MPE (lower zone, ±48 semitones per note, pressure, slide on CC 74), also without CHIMERA.
+- Six new CHIMERA performances: TWIN STORM, SHIMMER HALL, FOLD BASS, CRUSHED CHOIR, MORPH PAD, SCAN BELLS.
+- CHORUS closer to the bucket-brigade original: rounder sweep, two-pole anti-alias filters, the compander's soft edge.
+- DELAY warmer: each repeat darker and thinner, a little saturated, the read point drifting slightly like the hardware.
+- All performances about 2 dB louder.
+
 ## 0.1.0
 - First version: a twenty-voice, two-layer binaural hybrid synth after the UDO Super Gemini - UPPER and LOWER, SINGLE (20 voices, or 10 binaural super voices), DUAL and SPLIT (10 each).
 - BINAURAL: every super voice a full left and a full right synth, each ear its own oscillators, LFO 1 phase (LR PHASE apart) and envelopes a hair apart; without it SPREAD pans the voices.

@@ -41,6 +41,8 @@ static const char *const C_KM[] = { "SINGLE", "DUAL", "SPLIT" };
 static const char *const C_LY[] = { "UPPER", "LOWER" };
 static const char *const C_SL[] = { "UPPER", "LOWER", "BOTH" };
 static const char *const C_Q[] = { "ECO 1X", "HIGH 2X", "ULTRA 4X" };
+static const char *const C_FMD[] = { "LP 4", "LP 2", "BP", "HP" };
+static const char *const C_RV[] = { "OFF", "PLATE", "HALL", "SHIMMER" };
 
 const int SG_DIRECT_PARAM[NDD] = {
     MP_D2_TUNE, MP_LPF, MP_F_ENV, MP_F_LFO1, MP_F_DDS2, MP_VCA_LEVEL, MP_VCA_LFO1, MP_VCA_DDS2, MP_E1_A, MP_E1_S, MP_E1_R,
@@ -107,5 +109,11 @@ const sg_param_t SG_GLOBAL_PARAMS[SG_NPARAM - P_KEYMODE] = {
     G(P_TEMPO) = K("TEMPO", (120.0f - 30.0f) / 270.0f), G(P_TRANSPOSE) = B("TRANSPOSE", 0.5f), G(P_FINE) = B("FINE TUNE", 0.5f),
     G(P_SEL_PORTA) = C("PORTAMENTO / OCTAVE LAYER", C_SL, SL_BOTH), G(P_SEL_DEST) = C("BEND / LFO 2 LAYER", C_SL, SL_BOTH),
     G(P_QUALITY) = C("QUALITY", C_Q, Q_HIGH), G(P_VOLUME) = K("MASTER VOLUME", 0.8f),
+    G(P_CHIMERA) = S("CHIMERA", 0), G(P_XFM) = K("CHIMERA U>L FM", 0.0f), G(P_XRING) = K("CHIMERA RING", 0.0f),
+    G(P_MORPH) = K("CHIMERA MORPH", 0.0f), G(P_SCAN) = K("CHIMERA SCAN", 0.0f), G(P_SCANMOD) = K("CHIMERA SCAN LFO", 0.0f),
+    G(P_FMODE) = C("CHIMERA FILTER", C_FMD, FMD_LP4), G(P_FOLD) = K("CHIMERA FOLD", 0.0f), G(P_DIRT) = K("CHIMERA DIRT", 0.0f),
+    G(P_CRUSH) = K("CHIMERA CRUSH", 0.0f), G(P_REV) = C("CHIMERA REVERB", C_RV, RV_OFF), G(P_REVSIZE) = K("CHIMERA REVERB SIZE", 0.5f),
+    G(P_REVMIX) = K("CHIMERA REVERB MIX", 0.3f), G(P_PINGPONG) = S("CHIMERA PING-PONG", 0), G(P_RIBHOLD) = S("RIBBON HOLD", 0),
+    G(P_MPE) = S("MPE", 0),
 #undef G
 };

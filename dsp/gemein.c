@@ -273,7 +273,7 @@ static inline float wt_read(int w, int L, float p)
 /* ------------------------------------------------------------------- the structures --- */
 enum { ES_IDLE, ES_AHOLD, ES_ATTACK, ES_DHOLD, ES_DECAY, ES_SUSTAIN, ES_RELEASE };
 typedef struct { int stage; float lvl, t; } env_t;
-typedef struct { float y[4], t[4], lpf, hp, hpl, nz; } core_t;
+typedef struct { float y[4], t[4], lpf, hp, hpl, nz, x0; } core_t;
 
 /* a voice's settings for its oscillators, filter and VCA (worked out every few samples; cutoff and VCA every sample) */
 typedef struct {
@@ -282,7 +282,8 @@ typedef struct {
 } sidep_t;
 typedef struct {
     int w1, alta, altb, w2, nsis, d2lfo, sub, d2mode, hfto, drive, comp, sides;
-    float morph, pw, gc, gs, gsup, ratio[7], xmod, g1, g2, res, fm, hpa[2];
+    float morph, pw, gc, gs, gsup, ratio[7], xmod, g1, g2, res, fm, hpa[2], xfm, fold;
+    int fmode;
     sidep_t s[2];
 } vparams_t;
 typedef struct {
@@ -345,11 +346,11 @@ typedef struct {
     /* the effects */
     float *dl[2];
     int dlen, dw;
-    float dtime, dfbs, dled, dlp[2];
+    float dtime, dfbs, dled, dlp[2], dhp[2], wow, wseed;
     int freeze;
     float *ch[2];
     int clen, cw;
-    float cph, clp[2];
+    float cph, clp[2], clp2[2];
     float meter, dcx[2], dcy[2];
 } layer_t;
 
@@ -375,6 +376,16 @@ struct sg {
     int nmx[2], mxs[2][64], mxd[2][64], mxi[2][64];
     int ndr[2], drs[2][SG_NDIRECT], drd[2][SG_NDIRECT], dri[2][SG_NDIRECT];
     int ribmapped[2];
+    /* MPE: each note's own bend and slide */
+    float nbend[128], nslide[128];
+    /* CHIMERA: the upper layer's last sample (into the lower's filter and ring), the reverb, the crusher */
+    float xsig, xl[2];
+    float *rv;                           /* the reverb's eight lines, one block */
+    int rvlen[8], rvw[8], rvoff[8];
+    float rvlp[8], rvph, rvhp[2];
+    float *ps_buf; int ps_len, ps_w; float ps_ph;   /* (SHIMMER: an octave up, two grains) */
+    float crh[2]; int crc;
+    float dirt_lp[2];
 };
 
 /* ------------------------------------------------------------------ parameters --- */
@@ -440,7 +451,7 @@ static void fx_clear(layer_t *L)
     for (int c = 0; c < 2; c++) {
         if (L->dl[c]) memset(L->dl[c], 0, sizeof(float) * (size_t)L->dlen);
         if (L->ch[c]) memset(L->ch[c], 0, sizeof(float) * (size_t)L->clen);
-        L->dlp[c] = L->clp[c] = 0.0f;
+        L->dlp[c] = L->clp[c] = L->clp2[c] = L->dhp[c] = 0.0f;
     }
 }
 
@@ -470,6 +481,14 @@ void sg_set_rate(sg_t *u, float sr)
     memset(u->route, 0, sizeof u->route);
     memset(u->sustained, 0, sizeof u->sustained);
     u->smooth = 1.0f - expf(-1.0f / (0.012f * sr));
+    /* CHIMERA's reverb: eight lines up to 170 ms, the shimmer's 100 ms */
+    free(u->rv); free(u->ps_buf);
+    int ln = (int)(0.17f * sr) + 4;
+    u->rv = (float *)calloc((size_t)ln * 8, sizeof(float));
+    for (int k = 0; k < 8; k++) { u->rvoff[k] = k * ln; u->rvlen[k] = ln - 2; u->rvw[k] = 0; u->rvlp[k] = 0.0f; }
+    u->ps_len = (int)(0.1f * sr) + 4;
+    u->ps_buf = (float *)calloc((size_t)u->ps_len, sizeof(float));
+    u->ps_w = 0; u->ps_ph = 0.0f;
 }
 
 sg_t *sg_new(float sr)
@@ -480,6 +499,7 @@ sg_t *sg_new(float sr)
     u->seed = 0x2545f491u;
     u->cc74 = 0.5f;
     u->expr = 1.0f;
+    for (int i = 0; i < 128; i++) u->nslide[i] = 0.5f;
     for (int i = 0; i < SG_NPARAM; i++) { u->p[i] = sg_param_info(i)->def; u->ps[i] = u->p[i]; }
     for (int m = 0; m < 2; m++) { seq_empty(&u->layer[m].seq); u->layer[m].rec_step = -1; }
     sg_set_rate(u, sr);
@@ -489,9 +509,16 @@ void sg_free(sg_t *u)
 {
     if (!u) return;
     for (int m = 0; m < 2; m++) fx_free(&u->layer[m]);
+    free(u->rv); free(u->ps_buf);
     free(u);
 }
-void sg_clear_fx(sg_t *u) { for (int m = 0; m < 2; m++) fx_clear(&u->layer[m]); }
+void sg_clear_fx(sg_t *u)
+{
+    for (int m = 0; m < 2; m++) fx_clear(&u->layer[m]);
+    if (u->rv) memset(u->rv, 0, sizeof(float) * (size_t)(u->rvoff[7] + u->rvlen[7] + 2));
+    if (u->ps_buf) memset(u->ps_buf, 0, sizeof(float) * (size_t)u->ps_len);
+    memset(u->rvlp, 0, sizeof u->rvlp);
+}
 void sg_offline(sg_t *u, int on) { if (u->offline != on) { u->offline = on; set_os(u); } }
 void sg_bend(sg_t *u, float v) { u->bendv = clampf(v, -1, 1); }
 void sg_modwheel(sg_t *u, float v) { u->mw = clampf(v, 0, 1); }
@@ -506,6 +533,8 @@ void sg_ribbon(sg_t *u, int touched, float pos)
     u->rib_on = touched;
     if (touched) u->rib_pos = pos;
 }
+void sg_note_bend(sg_t *u, int note, float semis) { if (note >= 0 && note < 128) u->nbend[note] = clampf(semis, -96.0f, 96.0f); }
+void sg_note_slide(sg_t *u, int note, float v) { if (note >= 0 && note < 128) u->nslide[note] = clampf(v, 0, 1); }
 void sg_freeze(sg_t *u, int layer, int on)
 {
     for (int m = 0; m < 2; m++) if (layer < 0 || layer == m) u->layer[m].freeze = on;
@@ -931,6 +960,7 @@ static inline float core_tick(core_t *c, float x, float a, float k, int comp)
     float in;
     if (comp) { c->lpf += (fb - c->lpf) * a * 0.2f; in = tanh_f(x * (1.0f + 0.25f * k) - k * (fb - c->lpf)); }
     else in = tanh_f(x - tanh_f(k * fb * 0.8f) / 0.8f);
+    c->x0 = in;
     c->y[0] += a * (in - c->t[0]); c->t[0] = tanh_f(c->y[0]);
     c->y[1] += a * (c->t[0] - c->t[1]); c->t[1] = tanh_f(c->y[1]);
     c->y[2] += a * (c->t[1] - c->t[2]); c->t[2] = tanh_f(c->y[2]);
@@ -1073,8 +1103,23 @@ static void voice_tick(sg_t *u, voice_t *v, const vparams_t *q, float *ol, float
             else x *= 0.7f;
             S->core.hpl += (x - S->core.hpl) * q->hpa[sd];
             x -= S->core.hpl;
-            float aa = q->fm != 0.0f ? core_coef(sp->cut * fexp2(q->fm * 4.0f * (q->d2lfo ? S->d2val : S->o2raw)), u->osr) : sp->coef;
+            if (q->fold > 0.0f) {                              /* CHIMERA's FOLD: a sine folder before the filter */
+                float g = 1.0f + q->fold * 5.0f;
+                float y0 = sinf(x * g * 1.3f) * 0.85f;
+                x += (y0 - x) * fminf(1.0f, q->fold * 2.5f);
+            }
+            float aa;
+            if (q->fm != 0.0f || q->xfm != 0.0f) {
+                float cmod = q->fm * 4.0f * (q->d2lfo ? S->d2val : S->o2raw) + q->xfm * 5.0f * u->xsig;
+                aa = core_coef(sp->cut * fexp2(clampf(cmod, -8.0f, 8.0f)), u->osr);
+            } else aa = sp->coef;
             float y = core_tick(&S->core, x, aa, q->res, q->comp);
+            if (q->fmode) {                                    /* CHIMERA's filter modes: the stages mixed (as in the Xpander) */
+                const core_t *C = &S->core;
+                if (q->fmode == FMD_LP2) y = C->y[1];
+                else if (q->fmode == FMD_BP) y = 2.0f * (C->y[0] - C->y[1]) * 1.4f;
+                else y = (C->x0 - 2.0f * C->y[0] + C->y[1]) * 0.9f;
+            }
             if (sp->am != 0.0f) y *= 1.0f + sp->am * (q->d2lfo ? S->d2val : S->o2raw);
             acc[sd][s] = y * sp->vca;
         }
@@ -1173,7 +1218,8 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     float bendr = trig == LT_ON ? 2.0f : p[MP_BEND_DDS] * 12.0f;
     float bend = u->bendv * bendr + (trig == LT_ON ? v->at * p[MP_BEND_DDS] * 12.0f : 0.0f);
     float base = v->pitch + v->uoff + 12.0f * ((float)(int)pc[MP_OCTAVE] - 2.0f) + uc_transpose(u->p[P_TRANSPOSE])
-                 + uc_fine(u->ps[P_FINE]) / 100.0f + uc_semi7(u->ps[P_PDETUNE]) + (m ? uc_semi7(u->ps[P_LDETUNE]) : 0.0f);
+                 + uc_fine(u->ps[P_FINE]) / 100.0f + uc_semi7(u->ps[P_PDETUNE]) + (m ? uc_semi7(u->ps[P_LDETUNE]) : 0.0f)
+                 + (v->note >= 0 ? u->nbend[v->note & 127] : 0.0f);
     float perf = bend + v->rib + v->l2 * p[MP_L2_DDS] * p[MP_L2_DDS] * 12.0f;
     float dml = clampf(p[MP_DM_LFO1] + dd[DD_DMLFO1], 0, 1);
     float pm_e = p[MP_DM_ENV1] * p[MP_DM_ENV1] * 36.0f * e1b;
@@ -1205,6 +1251,16 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     q->pw = 0.5f - 0.47f * clampf(pwf + pwm + md[MD_WAVE], 0, 1);
     int sup = (int)pc[MP_SUPER];
     q->w1 = (int)pc[MP_D1_WAVE]; q->alta = (int)pc[MP_D1_ALTA]; q->altb = (int)pc[MP_D1_ALTB];
+    const int chim = u->p[P_CHIMERA] > 0.5f;
+    if (chim && q->w1 == W1_ALT && (u->ps[P_SCAN] > 0.001f || u->ps[P_SCANMOD] > 0.001f)) {
+        /* CHIMERA's SCAN: all 32 waves as one table, WAVE A the start, LFO 1 sweeping through them */
+        float pos = (float)q->alta + u->ps[P_SCAN] * 31.0f + u->ps[P_SCANMOD] * u->ps[P_SCANMOD] * 16.0f * v->s[0].lval;
+        pos = clampf(pos, 0.0f, (float)(NALT - 1) - 0.001f);
+        q->alta = (int)pos; q->altb = q->alta + 1; q->morph = pos - (float)q->alta;
+    }
+    q->fmode = chim ? (int)u->p[P_FMODE] : 0;
+    q->fold = chim ? u->ps[P_FOLD] * u->ps[P_FOLD] : 0.0f;
+    q->xfm = chim && m == 1 ? u->ps[P_XFM] * u->ps[P_XFM] : 0.0f;
     q->nsis = sup == SU_OFF || q->w1 == W1_NOISE ? 1 : NSUP;
     float det = sup == SU_OFF ? 0.0f : sup == SU_HALF ? pwf * 0.5f : pwf;
     {
@@ -1240,6 +1296,7 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
         side_t *S = &v->s[s];
         K->cbase[s] = f_lpf_oct(pd(p, dd, DD_LPF, MP_LPF)) + kt * (v->pitch + v->uoff - 60.0f) / 12.0f + bendv
                       + (u->cc74 - 0.5f) * 6.0f + dyn * (v->vel - 0.65f) * 2.4f
+                      + (v->note >= 0 ? (u->nslide[v->note & 127] - 0.5f) * 5.0f : 0.0f)
                       + drift * clampf(S->drift, -1.5f, 1.5f) * 0.25f + v->cvar * 0.04f + (s ? 0.012f : -0.012f) * (float)bin;
         q->hpa[s] = 1.0f - fexp2(-9.0647f * clampf(f_hpf(p[MP_HPF]) * fexp2(md[MD_HPF] * 5.0f), 5.0f, 0.4f * u->osr) / u->osr);
     }
@@ -1376,6 +1433,7 @@ static void chorus_tick(layer_t *L, int mode, float sr, float *l, float *r)
     static const float BASE[4] = { 0, 0.0035f, 0.0035f, 0.0033f };
     L->cph += RATE[mode] / sr; if (L->cph >= 1.0f) L->cph -= 1.0f;
     float tri = 1.0f - 4.0f * fabsf(L->cph - 0.5f);
+    tri = tri * (1.5f - 0.5f * tri * tri);                   /* (the analogue triangle: its tips a little round) */
     float in[2] = { *l, *r }, out[2];
     for (int c = 0; c < 2; c++) {
         L->ch[c][L->cw] = in[c];
@@ -1386,20 +1444,27 @@ static void chorus_tick(layer_t *L, int mode, float sr, float *l, float *r)
         if (i0 >= L->clen) i0 -= L->clen;
         int i1 = i0 + 1 >= L->clen ? 0 : i0 + 1;
         float w = L->ch[c][i0] + (L->ch[c][i1] - L->ch[c][i0]) * fr;
-        L->clp[c] += (w - L->clp[c]) * 0.55f;                /* (the bucket brigade's darker copy) */
-        out[c] = L->clp[c];
+        /* the bucket brigade: its anti-alias filters (two poles near 8 kHz), and the compander's soft edge */
+        float ca = 1.0f - expf(-2.0f * PI_F * 8000.0f / sr);
+        L->clp[c] += (w - L->clp[c]) * ca;
+        L->clp2[c] += (L->clp[c] - L->clp2[c]) * ca;
+        out[c] = tanh_f(1.2f * L->clp2[c]) / 1.2f;
     }
     if (++L->cw >= L->clen) L->cw = 0;
     *l = 0.72f * (in[0] + out[0]);
     *r = 0.72f * (in[1] + out[1]);
 }
 /* the DELAY: TIME (or synced), FEEDBACK up to an endless repeat, SEND; FREEZE holds the loop and takes nothing new */
-static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, float *l, float *r)
+static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, int pp, float *l, float *r)
 {
     if (!L->dl[0]) return;
     float target = clampf(secs, 0.001f, DL_MAX_S - 0.05f) * sr;
     L->dtime += (target - L->dtime) * (1.0f / (0.08f * sr));
-    float d = L->dtime, o[2];
+    /* a slow drift of the read point, as the hardware's: a few tenths of a millisecond, the repeats alive */
+    L->wseed = L->wseed * 0.9999f + 0.0001f * sinf(L->wow * 2.0f * PI_F * 0.37f);
+    L->wow += 1.0f / sr; if (L->wow > 1000.0f) L->wow -= 1000.0f;
+    float d = L->dtime + (0.00025f * sr * (sinf(2.0f * PI_F * 0.29f * L->wow) + 0.5f * L->wseed)), o[2];
+    if (d > (float)L->dlen - 4.0f) d = (float)L->dlen - 4.0f;
     for (int c = 0; c < 2; c++) {
         float pos = (float)L->dw - d;
         while (pos < 0) pos += (float)L->dlen;
@@ -1410,10 +1475,15 @@ static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, f
     }
     float fbk = L->freeze ? 1.0f : clampf(fb, 0, 1);
     float in[2] = { *l * send, *r * send };
+    if (pp) { in[0] = 0.5f * (in[0] + in[1]); in[1] = 0.0f; }      /* (PING-PONG: in on the left, crossing over) */
     if (L->freeze) in[0] = in[1] = 0.0f;
     for (int c = 0; c < 2; c++) {
-        float x = o[c];
-        if (fbk < 0.999f) { L->dlp[c] += (x - L->dlp[c]) * 0.6f; x = L->dlp[c]; }
+        float x = pp ? o[1 - c] : o[c];
+        if (fbk < 0.999f) {                                   /* each repeat darker, thinner and a little warmer */
+            L->dlp[c] += (x - L->dlp[c]) * (1.0f - expf(-2.0f * PI_F * 5200.0f / sr)); x = L->dlp[c];
+            L->dhp[c] += (x - L->dhp[c]) * (1.0f - expf(-2.0f * PI_F * 70.0f / sr)); x -= L->dhp[c];
+            x = tanh_f(x * 1.1f) / 1.1f;
+        }
         float w = in[c] + x * fbk;
         if (fabsf(w) > 1.5f) w = (w > 0 ? 1.5f : -1.5f);       /* (an endless loop never runs away) */
         L->dl[c][L->dw] = w;
@@ -1422,6 +1492,85 @@ static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, f
     *l += o[0]; *r += o[1];
     L->dled += 1.0f / fmaxf(d, 1.0f);
     if (L->dled >= 1.0f) L->dled -= 1.0f;
+}
+
+/* CHIMERA's reverb: eight delay lines fed back through a Householder matrix, each line darkened as it decays;
+ * PLATE short and bright, HALL long and dark, SHIMMER a hall whose tail climbs in octaves */
+static const float RV_MS[8] = { 29.7f, 37.1f, 41.1f, 43.7f, 47.9f, 53.3f, 59.1f, 67.3f };
+static void reverb_tick(sg_t *u, int mode, float size, float mix, float *l, float *r)
+{
+    if (!u->rv || mode == RV_OFF || mix <= 0.0001f) return;
+    float sr = u->sr;
+    float scale = mode == RV_PLATE ? 0.55f + 0.9f * size : 1.0f + 1.4f * size;
+    float rt = mode == RV_PLATE ? 0.8f + 2.6f * size : mode == RV_HALL ? 1.6f + 5.0f * size : 3.0f + 7.0f * size;
+    float damp = mode == RV_PLATE ? 0.55f : 0.32f;
+    float y[8], sum = 0.0f;
+    for (int k = 0; k < 8; k++) {
+        int len = (int)(RV_MS[k] * scale * 0.001f * sr);
+        if (len > u->rvlen[k]) len = u->rvlen[k];
+        if (len < 8) len = 8;
+        int rp = u->rvw[k] - len; if (rp < 0) rp += u->rvlen[k];
+        float x = u->rv[u->rvoff[k] + rp];
+        u->rvlp[k] += (x - u->rvlp[k]) * damp;
+        float g = fexp2(-3.0f * 3.321928f * (float)len / (rt * sr));   /* (60 dB in RT seconds) */
+        y[k] = u->rvlp[k] * g;
+        sum += y[k];
+    }
+    sum *= 0.25f;                                              /* (2 / N) */
+    /* the input: a little high-passed, left into the even lines, right into the odd ones */
+    float il = *l, ir = *r;
+    u->rvhp[0] += (il - u->rvhp[0]) * 0.012f; il -= u->rvhp[0];
+    u->rvhp[1] += (ir - u->rvhp[1]) * 0.012f; ir -= u->rvhp[1];
+    float sh = 0.0f;
+    if (mode == RV_SHIMMER && u->ps_buf) {                     /* an octave up: two grains read twice as fast */
+        float tail = 0.5f * (y[0] + y[3] + y[5] + y[6]) * 0.5f;
+        u->ps_buf[u->ps_w] = tail;
+        int n = u->ps_len - 4;
+        u->ps_ph += 1.0f / (float)n; if (u->ps_ph >= 1.0f) u->ps_ph -= 1.0f;
+        for (int gi = 0; gi < 2; gi++) {
+            float ph = u->ps_ph + 0.5f * (float)gi; if (ph >= 1.0f) ph -= 1.0f;
+            float d = (1.0f - ph) * (float)n;                  /* (the read head runs at twice the write speed) */
+            float pos = (float)u->ps_w - d; while (pos < 0) pos += (float)u->ps_len;
+            int i0 = (int)pos; float fr = pos - (float)i0; if (i0 >= u->ps_len) i0 -= u->ps_len;
+            int i1 = i0 + 1 >= u->ps_len ? 0 : i0 + 1;
+            float w = 1.0f - fabsf(2.0f * ph - 1.0f);
+            sh += (u->ps_buf[i0] + (u->ps_buf[i1] - u->ps_buf[i0]) * fr) * w;
+        }
+        if (++u->ps_w >= u->ps_len) u->ps_w = 0;
+        sh *= 0.42f;
+    }
+    float ol = 0.0f, orr = 0.0f;
+    for (int k = 0; k < 8; k++) {
+        float in = (k & 1 ? ir : il) * 0.35f + (y[k] - sum) + sh * 0.5f;
+        if (fabsf(in) > 2.0f) in = in > 0 ? 2.0f : -2.0f;
+        u->rv[u->rvoff[k] + u->rvw[k]] = in;
+        if (++u->rvw[k] >= u->rvlen[k]) u->rvw[k] = 0;
+        if (k & 1) orr += y[k]; else ol += y[k];
+    }
+    float wet = mix * mix * 1.4f;
+    *l = *l * (1.0f - 0.35f * mix) + ol * 0.5f * wet;
+    *r = *r * (1.0f - 0.35f * mix) + orr * 0.5f * wet;
+}
+/* CHIMERA's DIRT (tape-like saturation, the highs a little softened as it drives) and CRUSH (fewer samples, fewer bits) */
+static void dirt_tick(sg_t *u, float dirt, float crush, float *l, float *r)
+{
+    float io[2] = { *l, *r };
+    if (dirt > 0.001f) {
+        float g = 1.0f + dirt * dirt * 9.0f;
+        for (int c = 0; c < 2; c++) {
+            float x = io[c] * g;
+            x = tanh_f(x + 0.12f * dirt * x * x) / (1.0f + 2.2f * dirt);
+            u->dirt_lp[c] += (x - u->dirt_lp[c]) * (1.0f - 0.55f * dirt);
+            io[c] = u->dirt_lp[c];
+        }
+    }
+    if (crush > 0.001f) {
+        int hold = 1 + (int)(crush * crush * 24.0f);
+        if (++u->crc >= hold) { u->crc = 0; u->crh[0] = io[0]; u->crh[1] = io[1]; }
+        float bits = 16.0f - 12.0f * crush, q = fexp2(bits - 1.0f);
+        for (int c = 0; c < 2; c++) io[c] = floorf(u->crh[c] * q + 0.5f) / q;
+    }
+    *l = io[0]; *r = io[1];
 }
 
 /* ------------------------------------------------------------------------------ render --- */
@@ -1454,11 +1603,12 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
     float sr = u->sr;
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     build_lists(u);
+    const int chim = u->p[P_CHIMERA] > 0.5f;
     for (int i = 0; i < n; i++) {
         for (int k = 0; k < SG_NPARAM; k++) u->ps[k] += (u->p[k] - u->ps[k]) * u->smooth;
         u->ppq += (double)bpm / 60.0 / (double)sr;
         /* the ribbon: a bend from the touch, back to nothing when let go */
-        float rt = u->rib_on ? (u->rib_pos - u->rib_pos0) * 12.0f : 0.0f;
+        float rt = u->rib_on || u->p[P_RIBHOLD] > 0.5f ? (u->rib_pos - u->rib_pos0) * 12.0f : 0.0f;   /* (RIBBON HOLD: it stays) */
         u->rib_semi += (rt - u->rib_semi) * 0.01f;
         if (u->rib_on) u->rib_src = u->rib_pos;
         float mixL = 0.0f, mixR = 0.0f;
@@ -1479,7 +1629,13 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
                 pl += l; pr += r;
                 if (v->active && v->age > nage) { nage = v->age; newest = k; }
             }
-            pl *= 0.24f; pr *= 0.24f;
+            pl *= 0.30f; pr *= 0.30f;
+            if (m == 0) { u->xsig = tanh_f((pl + pr) * 1.6f); u->xl[0] = pl; u->xl[1] = pr; }
+            else if (chim && u->ps[P_XRING] > 0.001f) {        /* CHIMERA's RING: the lower layer carried by the upper */
+                float rg = u->ps[P_XRING];
+                pl += (pl * tanh_f(u->xl[0] * 3.0f) * 2.2f - pl) * rg;
+                pr += (pr * tanh_f(u->xl[1] * 3.0f) * 2.2f - pr) * rg;
+            }
             /* the chorus, the delay (its modulations: the newest voice's) */
             int chm = (ps[MP_CH1] > 0.5f ? 1 : 0) + (ps[MP_CH2] > 0.5f ? 2 : 0);
             chorus_tick(L, chm, sr, &pl, &pr);
@@ -1488,7 +1644,7 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
             float secs = ps[MP_A_SYNC] > 0.5f ? DLSYNC[(int)lroundf(ps[MP_DL_TIME] * 15.0f)] * 60.0f / bpm : uc_dltime(ps[MP_DL_TIME]);
             secs *= fexp2(clampf(dlm, -2.0f, 2.0f) * 2.0f);
             float send = clampf(ps[MP_DL_SEND] + dsend, 0, 1);
-            delay_tick(L, secs, clampf(ps[MP_DL_FB] + dfb, 0, 1), send * send * 1.2f, sr, &pl, &pr);
+            delay_tick(L, secs, clampf(ps[MP_DL_FB] + dfb, 0, 1), send * send * 1.2f, sr, chim && u->p[P_PINGPONG] > 0.5f, &pl, &pr);
             {                                                  /* (the layer's output AC-coupled) */
                 const float k = 1.0f - 2.0f * PI_F * 8.0f / sr;
                 float yl = pl - L->dcx[0] + k * L->dcy[0], yr = pr - L->dcx[1] + k * L->dcy[1];
@@ -1499,6 +1655,10 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
             float gl = fminf(1.0f, 1.0f - pan), gr = fminf(1.0f, 1.0f + pan);
             mixL += pl * gl; mixR += pr * gr;
             L->meter += (0.5f * (fabsf(pl) + fabsf(pr)) - L->meter) * 0.0005f;
+        }
+        if (chim) {
+            dirt_tick(u, u->ps[P_DIRT], u->ps[P_CRUSH], &mixL, &mixR);
+            reverb_tick(u, (int)u->p[P_REV], u->ps[P_REVSIZE], u->ps[P_REVMIX], &mixL, &mixR);
         }
         float vol = u->ps[P_VOLUME];
         vol = 1.585f * vol * vol;                              /* (+4 dB at the top, unity at 0.8) */

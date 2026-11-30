@@ -91,6 +91,9 @@ enum {
     P_LDETUNE, P_PDETUNE, P_TEMPO, P_TRANSPOSE, P_FINE,
     P_SEL_PORTA, P_SEL_DEST,             /* the performance section's layer switches (which layer its controls set) */
     P_QUALITY, P_VOLUME,
+    /* CHIMERA: the monster mode (the plugin's own; off, the synth is the Super Gemini) and the playing aids */
+    P_CHIMERA, P_XFM, P_XRING, P_MORPH, P_SCAN, P_SCANMOD, P_FMODE, P_FOLD, P_DIRT, P_CRUSH,
+    P_REV, P_REVSIZE, P_REVMIX, P_PINGPONG, P_RIBHOLD, P_MPE,
     SG_NPARAM
 };
 
@@ -137,6 +140,8 @@ enum { KM_SINGLE, KM_DUAL, KM_SPLIT };
 enum { LY_UPPER, LY_LOWER };
 enum { SL_UPPER, SL_LOWER, SL_BOTH };
 enum { Q_ECO, Q_HIGH, Q_ULTRA };
+enum { FMD_LP4, FMD_LP2, FMD_BP, FMD_HP };                /* CHIMERA's filter modes (the 4-pole's stages mixed) */
+enum { RV_OFF, RV_PLATE, RV_HALL, RV_SHIMMER };
 /* the matrix's sources and destinations (as the buttons 1..8 and A..H) */
 enum { MS_DDS2, MS_LFO2, MS_ENV1, MS_VEL, MS_AT, MS_EXPR, MS_RIBN, MS_NOTE };
 enum { MD_L1RATE, MD_XMOD, MD_WAVE, MD_MIX, MD_HPF, MD_RES, MD_E1DEC, MD_DLTIME };
@@ -175,6 +180,9 @@ void sg_brightness(sg_t *u, float v);            /* CC 74: moves both cutoffs ar
 void sg_expression(sg_t *u, float v);            /* CC 11 / the EXPR pedal: the matrix's EXPR */
 void sg_ribbon(sg_t *u, int touched, float pos); /* the ribbon: touched, where (0..1) */
 void sg_freeze(sg_t *u, int layer, int on);      /* DELAY FREEZE (CC 69); layer -1: both */
+/* MPE: one note's own pitch (semitones, from its member channel's bend) and slide (CC 74, 0..1, 0.5 none) */
+void sg_note_bend(sg_t *u, int note, float semis);
+void sg_note_slide(sg_t *u, int note, float v);
 void sg_transport(sg_t *u, float bpm, double ppq, int playing);
 void sg_offline(sg_t *u, int on);
 void sg_all_off(sg_t *u);
