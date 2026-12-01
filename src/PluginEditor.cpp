@@ -260,6 +260,138 @@ public:
 /* ---------------------------------------------------------------------------------- display --- */
 /* a small dark window: the performance (its number, its name, its kind), below it what was touched last or what the
  * select buttons do now */
+
+/* ------------------------------------------------------------------------- the 90s car-radio LCD --- */
+/* fourteen-segment characters, a little slanted, amber on the dark glass; the unlit segments faintly there */
+namespace lcd14 {
+enum : unsigned { A = 1, B = 2, C = 4, D = 8, E = 16, F = 32, G1 = 64, G2 = 128, H = 256, I = 512, J = 1024, K = 2048, L = 4096, M = 8192 };
+static unsigned segs(juce::juce_wchar ch)
+{
+    switch (juce::CharacterFunctions::toUpperCase(ch)) {
+    case '0': return A | B | C | D | E | F;          case '1': return B | C;
+    case '2': return A | B | G1 | G2 | E | D;         case '3': return A | B | C | D | G2;
+    case '4': return F | G1 | G2 | B | C;             case '5': return A | F | G1 | G2 | C | D;
+    case '6': return A | F | E | D | C | G1 | G2;     case '7': return A | B | C;
+    case '8': return A | B | C | D | E | F | G1 | G2; case '9': return A | B | C | D | F | G1 | G2;
+    case 'A': return A | B | C | E | F | G1 | G2;     case 'B': return A | B | C | D | I | L | G2;
+    case 'C': return A | D | E | F;                   case 'D': return A | B | C | D | I | L;
+    case 'E': return A | D | E | F | G1 | G2;         case 'F': return A | E | F | G1;
+    case 'G': return A | C | D | E | F | G2;          case 'H': return B | C | E | F | G1 | G2;
+    case 'I': return A | D | I | L;                   case 'J': return B | C | D | E;
+    case 'K': return E | F | G1 | J | M;              case 'L': return D | E | F;
+    case 'M': return B | C | E | F | H | J;           case 'N': return B | C | E | F | H | M;
+    case 'O': return A | B | C | D | E | F;           case 'P': return A | B | E | F | G1 | G2;
+    case 'Q': return A | B | C | D | E | F | M;       case 'R': return A | B | E | F | G1 | G2 | M;
+    case 'S': return A | C | D | F | G1 | G2;         case 'T': return A | I | L;
+    case 'U': return B | C | D | E | F;               case 'V': return E | F | K | J;
+    case 'W': return B | C | E | F | K | M;           case 'X': return H | J | K | M;
+    case 'Y': return H | J | L;                       case 'Z': return A | D | J | K;
+    case '-': return G1 | G2;                         case '+': return G1 | G2 | I | L;
+    case '/': return J | K;                           case '\\': return H | M;
+    case '<': return J | M;                           case '>': return H | K;
+    case '(': return J | M;                           case ')': return H | K;
+    case '_': return D;                               case '\'': return I;
+    case '*': return G1 | G2 | H | I | J | K | L | M; case '%': return J | K | F | C;
+    case '&': return A | H | G1 | E | D | M | I;      case '=': return G2 | G1 | D;
+    case '#': return B | C | G1 | G2 | I | L | D;     case '?': return A | B | G2 | L;
+    default: return 0;
+    }
+}
+/* one character in box r (before the slant); on: its lit colour */
+static void draw(juce::Graphics &g, juce::Rectangle<float> r, unsigned on, juce::Colour lit, juce::Colour ghost, bool dot)
+{
+    const float t = juce::jmax(1.2f, r.getHeight() * 0.11f), gap = t * 0.55f;
+    const float x0 = r.getX() + t * 0.5f, x1 = r.getRight() - t * 0.5f, xm = r.getCentreX();
+    const float y0 = r.getY() + t * 0.5f, y1 = r.getBottom() - t * 0.5f, ym = r.getCentreY();
+    struct S { unsigned bit; float ax, ay, bx, by; };
+    const S sg[] = { { A, x0, y0, x1, y0 }, { B, x1, y0, x1, ym }, { C, x1, ym, x1, y1 }, { D, x0, y1, x1, y1 },
+                     { E, x0, ym, x0, y1 }, { F, x0, y0, x0, ym }, { G1, x0, ym, xm, ym }, { G2, xm, ym, x1, ym },
+                     { H, x0, y0, xm, ym }, { I, xm, y0, xm, ym }, { J, x1, y0, xm, ym }, { K, x0, y1, xm, ym },
+                     { L, xm, ym, xm, y1 }, { M, x1, y1, xm, ym } };
+    auto bar = [&](const S &s, float w) {
+        juce::Point<float> a(s.ax, s.ay), b(s.bx, s.by);
+        auto d = b - a; float len = d.getDistanceFromOrigin();
+        if (len < 1e-3f) return;
+        auto u = d / len;
+        juce::Path p;
+        p.startNewSubPath(a + u * gap); p.lineTo(b - u * gap);
+        g.strokePath(p, juce::PathStrokeType(w, juce::PathStrokeType::mitered, juce::PathStrokeType::butt));
+    };
+    g.setColour(ghost);
+    for (auto &s : sg) if (!(on & s.bit)) bar(s, t);
+    /* lit: a soft halo of the backlight, then the segment */
+    g.setColour(lit.withAlpha(0.18f));
+    for (auto &s : sg) if (on & s.bit) bar(s, t * 2.2f);
+    g.setColour(lit);
+    for (auto &s : sg) if (on & s.bit) bar(s, t);
+    g.setColour(dot ? lit : ghost);
+    g.fillEllipse(r.getRight() + t * 0.35f, y1 - t * 0.5f, t, t);
+}
+/* a line of text, n cells starting at (x, y), each w x h with a step; returns nothing (what does not fit is cut) */
+static void line(juce::Graphics &g, const juce::String &text, float x, float y, float w, float h, float step, int n, juce::Colour lit, juce::Colour ghost)
+{
+    juce::Graphics::ScopedSaveState ss(g);
+    g.addTransform(juce::AffineTransform::shear(-0.12f, 0.0f).translated(0.12f * (y + h), 0.0f));   /* (the slant, about the line's foot) */
+    int cell = 0;
+    for (int i = 0; i < text.length() && cell < n; i++) {
+        auto ch = text[i];
+        if (ch == '.' || ch == ',') continue;
+        bool dot = i + 1 < text.length() && (text[i + 1] == '.' || text[i + 1] == ',');
+        draw(g, { x + step * (float)cell, y, w, h }, segs(ch), lit, ghost, dot);
+        cell++;
+    }
+    for (; cell < n; cell++) draw(g, { x + step * (float)cell, y, w, h }, 0, lit, ghost, false);
+}
+} // namespace lcd14
+
+static void paintCarRadio(juce::Graphics &g, Display &d, Panel &panel, const juce::String &name, int prog, const juce::String &l1, const juce::String &l2)
+{
+    auto r = d.getLocalBounds().toFloat().reduced(2.0f);
+    auto &P = panel.proc;
+    auto &F = Fonts::get();
+    /* the bezel, the glass: dark, a hint of the amber backlight bleeding through */
+    juce::Path p; p.addRoundedRectangle(r, 5.0f);
+    g.setColour(Colour(0x55ffffff)); g.drawRoundedRectangle(r.expanded(1.0f).translated(0.4f, 0.8f), 6.0f, 0.9f);
+    g.setColour(Colour(0xff050506)); g.fillPath(p);
+    auto glass = r.reduced(4.0f);
+    juce::Path gp; gp.addRoundedRectangle(glass, 3.0f);
+    juce::ColourGradient bg(Colour(0xff1d1206), glass.getCentreX(), glass.getCentreY(), Colour(0xff0b0704), glass.getX(), glass.getY(), true);
+    g.setGradientFill(bg); g.fillPath(gp);
+    const Colour lit(0xffffa531), ghost = Colour(0xffffa531).withAlpha(0.075f);
+    /* the program number and name, large */
+    auto nm = name.toUpperCase();
+    juce::String num = juce::String(prog + 1).paddedLeft('0', 3);
+    const float x = glass.getX() + 10.0f;
+    lcd14::line(g, num, x, glass.getY() + 8.0f, 12.0f, 24.0f, 17.0f, 3, lit.withAlpha(0.8f), ghost);
+    lcd14::line(g, nm, x + 58.0f, glass.getY() + 8.0f, 12.0f, 24.0f, 17.5f, 16, lit, ghost);
+    /* the second line, smaller */
+    juce::String info = (l2.isNotEmpty() ? l1 + "  " + l2 : l1).replace(":", "").replace("   ", " ").replace("   ", " ").trim();
+    lcd14::line(g, info, x, glass.getY() + 42.0f, 7.5f, 14.0f, 11.2f, 31, lit.withAlpha(0.92f), ghost);
+    /* the little legends along the bottom, each lit when it is so (as the radio's ST, LOUD, TP) */
+    int km = (int)std::lround(P.value(P_KEYMODE));
+    bool chim = P.value(P_CHIMERA) > 0.5f;
+    bool arp = P.value(panel.lp(MP_A_ON)) > 0.5f;
+    struct Ic { const char *t; bool on; };
+    const Ic ic[] = { { "UPPER", km != KM_SINGLE || !panel.sel() }, { "LOWER", km != KM_SINGLE || panel.sel() },
+                      { "DUAL", km == KM_DUAL }, { "SPLIT", km == KM_SPLIT }, { "ARP", arp },
+                      { "BINAURAL", P.value(panel.lp(MP_V_BIN)) > 0.5f }, { "CHIMERA", chim } };
+    float ix = x;
+    const float iy = glass.getBottom() - 17.0f;
+    for (auto &c : ic) {
+        auto f = F.display(10.5f);
+        g.setFont(f);
+        float w = juce::GlyphArrangement::getStringWidth(f, c.t) + 8.0f;
+        auto box = juce::Rectangle<float>(ix, iy, w, 13.0f);
+        g.setColour(c.on ? lit.withAlpha(0.95f) : ghost.withAlpha(0.12f));
+        g.drawText(c.t, box, juce::Justification::centred, false);
+        if (c.on) { g.setColour(lit.withAlpha(0.12f)); g.fillRoundedRectangle(box.reduced(0, 1.0f), 2.0f); }
+        ix += w + 4.0f;
+    }
+    /* the glass: a dull reflection across its top */
+    juce::ColourGradient gl(Colour(0x14ffffff), glass.getX(), glass.getY(), Colour(0x00ffffff), glass.getX(), glass.getY() + glass.getHeight() * 0.45f, false);
+    g.setGradientFill(gl); g.fillPath(gp);
+}
+
 void Display::paint(juce::Graphics &g)
 {
     auto r = getLocalBounds().toFloat().reduced(2.0f);
@@ -313,6 +445,11 @@ void Display::paint(juce::Graphics &g)
             l2 = mp >= 0 ? juce::String(sg_param_label(mp)).fromFirstOccurrenceOf("MOD ", false, false) + " " + sgValueText(mp, P.value(mp))
                          : juce::String("MOD ASSIGN: 1-8 SOURCE, A-H DEST");
         }
+    }
+    if (SgProcessor::setting("lcdCarRadio", 1) > 0.5) {
+        g.fillAll(Colour(0xff2a2d31));
+        paintCarRadio(g, *this, panel, P.getProgramName(prog), prog, l1, l2);
+        return;
     }
     g.setFont(F.display(14.5f));
     g.setColour(c.withAlpha(0.85f));
