@@ -1613,8 +1613,12 @@ void Panel::paintFace(juce::Graphics &g, float density)
     const float px = 1.0f / juce::jmax(0.5f, density);   /* (one screen pixel, in panel units) */
     /* the white powder-coated steel: its colour, the coat thicker and thinner, the slate print on it, the coat's
        fine orange-peel over all of it (the print is under the clear top of the coat), the lamp's fall-off */
-    g.setColour(Colour(0xff2a2d31));      /* (graphite: anodised aluminium, bead-blasted) */
+    g.setGradientFill(juce::ColourGradient(Colour(0xff2d3035), 0, 0, Colour(0xff222428), 0, (float)H, false));   /* (graphite: satin anodised aluminium) */
     g.fillRect(face);
+    for (int t = 0; t < 2; t++) {   /* the twins' bays a shade deeper */
+        g.setColour(Colour(0xff1d1f23).withAlpha(0.55f));
+        g.fillRoundedRectangle(juce::Rectangle<float>(TWIN_X[t] - 6.0f, TWIN_Y - 4.0f, 960.0f, TWIN_LINE * 3.0f + 4.0f), 7.0f);
+    }
     juce::uint32 sd = 3;
     for (auto &s : slates) sg_art::slateField(g, s, sd++);
     for (auto &b : boxes) if (b.slate) sg_art::slateField(g, b.r, sd++);
@@ -1781,7 +1785,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
         std::vector<juce::Rectangle<float>> keep;
         for (auto &c : owned) keep.push_back(c->getBounds().toFloat());
         sg_art::lampReflection(g, face, px);
-        sg_art::wear(g, face, px, played, keep);
+        sg_art::wear(g, face, px, {}, keep);   /* (no polished rings on the anodising: they read as smudges) */
         sg_art::panelEdge(g, face);
     }
     /* the knobs' bodies, rendered */

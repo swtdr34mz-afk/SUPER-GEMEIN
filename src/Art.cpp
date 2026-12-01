@@ -120,7 +120,7 @@ void slateField(juce::Graphics &g, juce::Rectangle<float> r, juce::uint32 seed)
         for (int y = 0; y < 256; y++)
             for (int x = 0; x < 256; x++) {
                 float n = hf(hash2(x, y, 0x51a7eu)) - 0.5f + 0.6f * (vnoise((float)x * 0.25f, (float)y * 0.25f, 77) - 0.5f);
-                bd.setPixelColour(x, y, n > 0 ? Colour::fromFloatRGBA(1, 1, 1, n * 0.09f) : Colour::fromFloatRGBA(0, 0, 0, -n * 0.16f));
+                bd.setPixelColour(x, y, n > 0 ? Colour::fromFloatRGBA(1, 1, 1, n * 0.02f) : Colour::fromFloatRGBA(0, 0, 0, -n * 0.05f));
             }
     }
     juce::Path p; p.addRoundedRectangle(r, 1.5f);
