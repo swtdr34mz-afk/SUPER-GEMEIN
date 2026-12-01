@@ -26,12 +26,11 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 ## Bedienung
 
-**Die Desktop-Ansicht (ohne Tasten):** Jede Schicht-Reihe des Super Gemini ist in zwei Hälften geteilt. Oben die
-Oszillator-Seite (LFO 1, DDS MODULATOR, OSCILLATORS, MIXER), darunter die Filter-Seite (VCF, VCA, ENVELOPES, DLY). In
-jeder Hälfte ist es wie am Gerät: **oben die UPPER-Schicht (weiß), darunter die LOWER-Schicht (cyan)**, dazwischen die
-Namen der Sektionen. Die Leiste des Geräts steht rechts in einer Spalte. Sie gilt für die Schicht, die die Tasten
-**LAYER UPPER / LOWER** wählen. Fenster, Lautstärke und CHORUS sind oben, Bender und Ribbon unten. So passt das Panel
-auch auf kleine Bildschirme. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
+**Die Zwillings-Konsole (ab 0.3.0):** Die beiden Schichten stehen als Zwillinge nebeneinander – **UPPER links,
+LOWER rechts** (cyan), jeder in seinem eigenen Feld mit Namensschild und seinen Sektionen in drei Zeilen (LFO 1 und DDS
+MODULATOR; OSCILLATORS, MIXER und ENVELOPES; VCF, VCA und DLY). In der Mitte liegt **CHIMERA**, darunter alles, was beide
+teilen: HOLD, KEYBOARD, LAYER, VOICE ASSIGN, Arpeggiator, MOD ASSIGN, LFO 2, Portamento und Bender, Delay, Licht und das
+Ribbon. Fenster, Lautstärke, Tempo und CHORUS sind oben. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
 **GRAPHICS HQ / SQ** (oben neben DETUNE): HQ zeichnet jedes Bauteil einzeln und am feinsten, SQ ist leichter für
 langsamere Rechner. Die Wahl wird gemerkt.
 **LIGHT** (rechts unten): **SCENE** wechselt zwischen STUDIO, DAYLIGHT, EVENING, STAGE und NIGHT. Im Feld **LAMP** die
