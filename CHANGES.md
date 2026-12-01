@@ -4,6 +4,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+
+## 0.3.0
+- A new face: the twin console. Graphite satin anodised aluminium instead of the white panel.
+- The two layers now sit side by side as twins, UPPER on the left and LOWER on the right, each in its own bay with its own section names.
+- CHIMERA runs across the middle; below it everything the twins share: HOLD, KEYBOARD, LAYER, VOICE ASSIGN, the arpeggiator, MOD ASSIGN, LFO 2, portamento and bender, delay, light and the ribbon.
+- Section zoom for each twin's sections on their own (34 sections in all).
+- The sound and every preset stay exactly as they were.
+
 ## 0.2.2
 - Larger print on the panel, easier to read, also on a 1080p screen; a long name is squeezed into its place instead of running over its neighbour.
 

@@ -101,38 +101,28 @@ Store &get() { if (store == nullptr) store = new Store(); return *store; }
 juce::Image makeCoat(float sc)
 {
     using namespace juce;
+    /* anodised aluminium, bead-blasted then lightly brushed: a fine even grain and long faint horizontal strokes, no
+       blotches; sc: pixels per panel unit (the grain the same size in panel units at every density) */
     const int T = 512;
-    std::vector<float> h((size_t)(T * T), 0.0f);
-    Random rnd(7719);
-    const float spacing = jmax(1.5f, 0.95f * sc);
-    const int n = (int)((float)T / spacing);
-    const float cell = (float)T / (float)n;
-    for (int gy = 0; gy < n; gy++)
-        for (int gx = 0; gx < n; gx++) {
-            float cx = ((float)gx + 0.2f + 0.6f * rnd.nextFloat()) * cell, cy = ((float)gy + 0.2f + 0.6f * rnd.nextFloat()) * cell;
-            float rad = cell * (0.42f + 0.18f * rnd.nextFloat()), amp = 0.7f + 0.5f * rnd.nextFloat();
-            int x0 = (int)std::floor(cx - rad * 1.8f), x1 = (int)std::ceil(cx + rad * 1.8f);
-            int y0 = (int)std::floor(cy - rad * 1.8f), y1 = (int)std::ceil(cy + rad * 1.8f);
-            for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++) {
-                    float dx = ((float)x - cx) / rad, dy = ((float)y - cy) / rad, e = dx * dx + dy * dy;
-                    if (e < 3.2f) h[(size_t)(((y % T + T) % T) * T + ((x % T + T) % T))] += amp * std::exp(-e);
-                }
-        }
-    /* and a slower, larger waviness under it (the coat flowed a little before it cured) */
     Image im(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
-    const float lz = 0.5f, ln = std::sqrt(LX * LX + LY * LY + lz * lz);
-    const float lx = LX / ln, ly = LY / ln, lzz = lz / ln, k = 0.9f;
-    const float soft = jlimit(0.6f, 1.0f, sc * 0.5f);
+    auto hsh = [](uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
+    auto u01 = [&](uint32_t x) { return (float)(hsh(x) & 0xffffff) / 16777216.0f; };
+    const float grain = jlimit(0.5f, 1.0f, 1.2f / jmax(0.5f, sc));   /* (finer than a pixel at small sizes: softer) */
+    /* the strokes: each row's own slow wave along x, rows a hair apart differ */
+    std::vector<float> row((size_t)T);
+    for (int y = 0; y < T; y++) row[(size_t)y] = u01((uint32_t)y * 7919u + 17u);
     for (int y = 0; y < T; y++)
         for (int x = 0; x < T; x++) {
-            float dx = h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)];
-            float dy = h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)];
-            float nx = -dx * k, ny = -dy * k, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
-            float v = (nx * lx + ny * ly + lzz) / nl - lzz + (rnd.nextFloat() - 0.5f) * 0.05f;
-            Colour c = v > 0.0f ? Colours::white.withAlpha(soft * jmin(0.20f, v * 0.42f))
-                                : Colour(0xff3a3530).withAlpha(soft * jmin(0.095f, -v * 0.17f));
+            float fx = (float)x / (70.0f * sc);
+            int i0 = (int)std::floor(fx);
+            float f = fx - (float)i0, s = f * f * (3.0f - 2.0f * f);
+            uint32_t ry = (uint32_t)y * 92821u;
+            float n0 = u01(ry + (uint32_t)((i0 % 1024 + 1024) % 1024)), n1 = u01(ry + (uint32_t)(((i0 + 1) % 1024 + 1024) % 1024));
+            float stroke = (n0 + (n1 - n0) * s - 0.5f) * 0.6f + (row[(size_t)y] - 0.5f) * 0.4f;
+            float g = (u01((uint32_t)(y * T + x) * 2654435761u + 99u) - 0.5f) * grain;
+            float v = stroke * 0.12f + g * 0.5f;
+            Colour c = v > 0.0f ? Colours::white.withAlpha(jmin(0.014f, v * 0.035f)) : Colours::black.withAlpha(jmin(0.03f, -v * 0.07f));
             bd.setPixelColour(x, y, c);
         }
     return im;
@@ -259,15 +249,15 @@ void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px)
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
     g.addTransform(AffineTransform::rotation(ang, c.x, c.y));
-    ColourGradient base(Colours::white.withAlpha(0.16f * bright), c.x, c.y, Colours::transparentWhite, c.x + len, c.y, true);
-    base.addColour(0.5, Colours::white.withAlpha(0.05f * bright));
+    ColourGradient base(Colours::white.withAlpha(0.045f * bright), c.x, c.y, Colours::transparentWhite, c.x + len * 1.6f, c.y, true);
+    base.addColour(0.5, Colours::white.withAlpha(0.02f * bright));
     g.setGradientFill(base);
-    g.fillEllipse(c.x - len, c.y - wid, len * 2.0f, wid * 2.0f);
-    const int n = (int)(2600.0f / jmax(0.3f, px));
+    g.fillEllipse(c.x - len * 1.6f, c.y - wid * 2.2f, len * 3.2f, wid * 4.4f);
+    const int n = 0;   /* (anodising: a smooth satin sheen, no glitter) */
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat() * 2.0f - 1.0f, v = rnd.nextFloat() * 2.0f - 1.0f, e = u * u + v * v;
         if (e > 1.0f) continue;
-        float a = (1.0f - e) * (1.0f - e) * (0.05f + 0.20f * rnd.nextFloat() * rnd.nextFloat()) * bright;
+        float a = (1.0f - e) * (1.0f - e) * (0.02f + 0.06f * rnd.nextFloat() * rnd.nextFloat()) * bright;
         float s = px * (1.0f + 2.5f * rnd.nextFloat());
         g.setColour(Colours::white.withAlpha(jmin(1.0f, a)));
         g.fillEllipse(c.x + u * len, c.y + v * wid, s * 2.2f, s);
@@ -304,7 +294,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
     for (auto c : played) {
         float rr = 26.0f + rnd.nextFloat() * 6.0f;
         ColourGradient cg(Colours::white.withAlpha(0.0f), c.x, c.y, Colours::white.withAlpha(0.0f), c.x + rr * 1.25f, c.y, true);
-        cg.addColour(0.72, Colours::white.withAlpha(0.05f + 0.04f * rnd.nextFloat()));
+        cg.addColour(0.72, Colours::white.withAlpha(0.018f + 0.012f * rnd.nextFloat()));
         g.setGradientFill(cg);
         g.fillEllipse(Rectangle<float>(rr * 2.5f, rr * 2.5f).withCentre(c));
         for (int k = 0; k < 7; k++) {
@@ -326,20 +316,20 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         float w = 16.0f + rnd.nextFloat() * 20.0f, h = w * (0.65f + 0.3f * rnd.nextFloat());
         Graphics::ScopedSaveState s(g);
         g.addTransform(AffineTransform::rotation(rnd.nextFloat() * 3.14f, c.x, c.y));
-        g.setGradientFill(ColourGradient(Colour(0xff8a8174).withAlpha(0.07f), c.x, c.y, Colour(0xff8a8174).withAlpha(0.0f), c.x + w * 0.5f, c.y, true));
+        g.setGradientFill(ColourGradient(Colour(0xff8a8174).withAlpha(0.035f), c.x, c.y, Colour(0xff8a8174).withAlpha(0.0f), c.x + w * 0.5f, c.y, true));
         g.fillEllipse(c.x - w * 0.5f, c.y - h * 0.5f, w, h);
         for (int k = 0; k < 9; k++) {
             float rr = h * (0.12f + 0.045f * (float)k);
             Path arc;
             arc.addCentredArc(c.x, c.y + h * 0.15f, rr * 1.25f, rr, 0.0f, -1.3f, 1.3f, true);
-            g.setColour(Colour(0xff7c7366).withAlpha(0.045f));
+            g.setColour(Colour(0xff7c7366).withAlpha(0.02f));
             g.strokePath(arc, PathStrokeType(px * 0.9f));
-            g.setColour(Colours::white.withAlpha(0.05f));
+            g.setColour(Colours::white.withAlpha(0.02f));
             g.strokePath(arc, PathStrokeType(px * 0.6f), AffineTransform::translation(-px * 0.5f, -px * 0.5f));
         }
     }
     /* fine scratches: a groove's shadow and its lit lip (most along the hand's way across the panel) */
-    for (int i = 0; i < 260; i++) {
+    for (int i = 0; i < 80; i++) {
         auto a = P(rnd.nextFloat(), rnd.nextFloat());
         float len = rnd.nextFloat() < 0.85f ? 4.0f + rnd.nextFloat() * 24.0f : 30.0f + rnd.nextFloat() * 100.0f;
         if (!clear(a, 2.0f)) continue;
@@ -350,9 +340,9 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         p.quadraticTo((a + b) * 0.5f + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * len * 0.15f, b);
         float w = px * (0.9f + rnd.nextFloat() * 0.6f);
         PathStrokeType st(w, PathStrokeType::curved, PathStrokeType::rounded);
-        g.setColour(Colour(0xff4a443c).withAlpha(len > 50.0f ? 0.05f : 0.07f + 0.07f * rnd.nextFloat()));
+        g.setColour(Colour(0xff000000).withAlpha(len > 50.0f ? 0.06f : 0.08f + 0.08f * rnd.nextFloat()));
         g.strokePath(p, st, AffineTransform::translation(w * 0.5f, w * 0.6f));
-        g.setColour(Colours::white.withAlpha(0.18f + 0.2f * rnd.nextFloat()));
+        g.setColour(Colour(0xffc9ccd0).withAlpha(len > 50.0f ? 0.05f : 0.07f + 0.08f * rnd.nextFloat()));   /* (the bare aluminium in the groove) */
         g.strokePath(p, st);
     }
     /* one deeper scratch near the lower right corner, a gig's souvenir: the coat cut to the grey primer */
@@ -388,7 +378,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.fillPath(chip);
     }
     /* dust: grey specks everywhere, gathered along the edges and in the corners */
-    const int n = (int)(r.getWidth() * r.getHeight() * 0.0012f);
+    const int n = (int)(r.getWidth() * r.getHeight() * 0.00035f);   /* (fewer: pale specks show on the dark anodising) */
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat(), v = rnd.nextFloat();
         if (rnd.nextFloat() < 0.45f) {
@@ -401,7 +391,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         auto c = P(u, v);
         float s = px * (0.7f + 1.8f * rnd.nextFloat() * rnd.nextFloat());
         bool lint = rnd.nextFloat() < 0.25f;
-        g.setColour((lint ? Colour(0xfff6f2ea) : Colour(0xff6e665a)).withAlpha(lint ? 0.4f : 0.10f + 0.24f * rnd.nextFloat()));
+        g.setColour((lint ? Colour(0xfff6f2ea) : Colour(0xffb4b0a8)).withAlpha(lint ? 0.22f : 0.05f + 0.1f * rnd.nextFloat()));   /* (pale on the dark anodising) */
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
     /* a fibre or two */
