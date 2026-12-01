@@ -1615,7 +1615,6 @@ void Panel::paintFace(juce::Graphics &g, float density)
        fine orange-peel over all of it (the print is under the clear top of the coat), the lamp's fall-off */
     g.setColour(Colour(0xff2a2d31));      /* (graphite: anodised aluminium, bead-blasted) */
     g.fillRect(face);
-    sg_art::coatPatches(g, face);
     juce::uint32 sd = 3;
     for (auto &s : slates) sg_art::slateField(g, s, sd++);
     for (auto &b : boxes) if (b.slate) sg_art::slateField(g, b.r, sd++);
