@@ -29,7 +29,7 @@ Fonts &Fonts::get()
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
 /* (the print larger and bolder than the hardware's: read at a glance on a small screen) */
-constexpr float FS = 1.22f;
+constexpr float FS = 1.4f;    /* (1.4: readable on a 1080p screen too, the window at ~82 %) */
 juce::Font Fonts::label(float h) const { return juce::Font(juce::FontOptions(bold).withHeight(h * FS)).withExtraKerningFactor(0.02f); }
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(bold).withHeight(h * FS)).withExtraKerningFactor(0.07f); }
 juce::Font Fonts::display(float h) const { return juce::Font(juce::FontOptions(mono).withHeight(h)).withExtraKerningFactor(0.04f); }
@@ -48,7 +48,10 @@ static void print(juce::Graphics &g, const juce::String &s, juce::Rectangle<floa
     const float cx = j.testFlags(juce::Justification::left) ? r.getX() : j.testFlags(juce::Justification::right) ? r.getRight() : r.getCentreX();
     g.addTransform(juce::AffineTransform::scale(0.9f, 1.0f, cx, r.getCentreY()));
     auto rr = r.withX(cx - (cx - r.getX()) / 0.9f).withWidth(r.getWidth() / 0.9f);
-    g.setFont(bold ? F.heading(size) : F.label(size));
+    auto f = bold ? F.heading(size) : F.label(size);
+    const float w = juce::GlyphArrangement::getStringWidth(f, s);
+    if (w > rr.getWidth() + 2.0f && w > 0.0f) f = f.withHorizontalScale(juce::jmax(0.68f, (rr.getWidth() + 2.0f) / w));   /* (squeezed into its place, not over its neighbour) */
+    g.setFont(f);
     g.setColour(c);
     g.drawText(s, rr, j, false);
 }
@@ -1586,7 +1589,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
         }
         if (!f->horizontal) {
             bool pw = f->label == "PWM", lev = f->label == "ENV LEVEL";
-            print(g, pw ? "B" : lev ? "4dB" : "10", { t.getX() - 26.0f, t.getY() - 6.0f, 14.0f, 12.0f }, 7.5f, juce::Justification::centredRight, ink);
+            print(g, pw ? "B" : lev ? "4dB" : "10", { t.getX() - 34.0f, t.getY() - 6.0f, 22.0f, 12.0f }, 7.5f, juce::Justification::centredRight, ink);
             print(g, pw ? "A" : "0", { t.getX() - 26.0f, t.getBottom() - 6.0f, 14.0f, 12.0f }, 7.5f, juce::Justification::centredRight, ink);
             if (lev) {
                 float y0 = t.getBottom() - t.getHeight() * 0.631f;
