@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.2
+- Larger print on the panel, easier to read, also on a 1080p screen; a long name is squeezed into its place instead of running over its neighbour.
+
 ## 0.2.1
 - Section zoom on every section: besides LFO 1, DDS MODULATOR, OSCILLATORS, VCF, VCA, ENVELOPES, ARPEGGIATOR / SEQUENCER, MOD ASSIGN and LFO 2 now also MIXER, DLY, CHORUS, HOLD, KEYBOARD, LAYER, VOICE ASSIGN, PORTAMENTO, DELAY, LIGHT and each part of CHIMERA (TWINS, SCAN, FILTER, DIRT, SPACE, PLAY).
 - A zoomed section always sits in the middle of the window, small sections up to five times their size.
