@@ -131,8 +131,8 @@ juce::Image makeCoat(float sc)
             float dy = h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)];
             float nx = -dx * k, ny = -dy * k, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
             float v = (nx * lx + ny * ly + lzz) / nl - lzz + (rnd.nextFloat() - 0.5f) * 0.05f;
-            Colour c = v > 0.0f ? Colours::white.withAlpha(soft * jmin(0.20f, v * 0.42f))
-                                : Colour(0xff3a3530).withAlpha(soft * jmin(0.095f, -v * 0.17f));
+            Colour c = v > 0.0f ? Colours::white.withAlpha(soft * jmin(0.09f, v * 0.2f))
+                                : Colour(0xff000000).withAlpha(soft * jmin(0.16f, -v * 0.28f));
             bd.setPixelColour(x, y, c);
         }
     return im;
@@ -350,9 +350,9 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         p.quadraticTo((a + b) * 0.5f + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * len * 0.15f, b);
         float w = px * (0.9f + rnd.nextFloat() * 0.6f);
         PathStrokeType st(w, PathStrokeType::curved, PathStrokeType::rounded);
-        g.setColour(Colour(0xff4a443c).withAlpha(len > 50.0f ? 0.05f : 0.07f + 0.07f * rnd.nextFloat()));
+        g.setColour(Colour(0xff000000).withAlpha(len > 50.0f ? 0.06f : 0.08f + 0.08f * rnd.nextFloat()));
         g.strokePath(p, st, AffineTransform::translation(w * 0.5f, w * 0.6f));
-        g.setColour(Colours::white.withAlpha(0.18f + 0.2f * rnd.nextFloat()));
+        g.setColour(Colour(0xffc9ccd0).withAlpha(len > 50.0f ? 0.05f : 0.07f + 0.08f * rnd.nextFloat()));   /* (the bare aluminium in the groove) */
         g.strokePath(p, st);
     }
     /* one deeper scratch near the lower right corner, a gig's souvenir: the coat cut to the grey primer */
@@ -401,7 +401,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         auto c = P(u, v);
         float s = px * (0.7f + 1.8f * rnd.nextFloat() * rnd.nextFloat());
         bool lint = rnd.nextFloat() < 0.25f;
-        g.setColour((lint ? Colour(0xfff6f2ea) : Colour(0xff6e665a)).withAlpha(lint ? 0.4f : 0.10f + 0.24f * rnd.nextFloat()));
+        g.setColour((lint ? Colour(0xfff6f2ea) : Colour(0xffb4b0a8)).withAlpha(lint ? 0.4f : 0.07f + 0.16f * rnd.nextFloat()));   /* (pale on the dark anodising) */
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
     /* a fibre or two */

@@ -242,7 +242,7 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 1960, H = 1080;
+    static constexpr int W = 1960, H = 1306;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
     juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
@@ -262,6 +262,14 @@ private:
     juce::Rectangle<float> MR(juce::Rectangle<float> r) const;
     void head(const juce::String &t, float x0, float x1, float y, bool white = false);
     std::vector<juce::Point<float>> played;  /* (the knobs played most: the coat polished round them) */
+    /* the twin console: the compact panel's sections (built as before) moved as blocks to their places - the UPPER
+       twin on the left, the LOWER twin on the right, CHIMERA between them and the shared sections below */
+    struct Move { juce::Rectangle<float> from; float dx, dy; };
+    std::vector<Move> moves;
+    juce::Point<float> RL(juce::Point<float> p) const;
+    juce::Rectangle<float> RLR(juce::Rectangle<float> r) const;
+    void relocate();
+    static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 716.0f;
 public:
     /* every printed label's box (for the overlap check) and every control's */
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> printBoxes() const;

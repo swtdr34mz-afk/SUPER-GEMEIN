@@ -11,7 +11,7 @@ using sg_art::Tone;
 
 namespace {
 constexpr float PI = 3.14159265f;
-const Colour C_INK(0xff35373b), C_DIM(0xff6d7075), C_WHITE(0xfff1f0ec), C_SLATE(0xff4c4a5e), C_RED(0xffe23a35);
+const Colour C_INK(0xffd3d0c9), C_DIM(0xff8b8e93), C_WHITE(0xfff1f0ec), C_SLATE(0xff111316), C_RED(0xffe23a35);
 juce::uint32 hashOf(const juce::String &s, int x, int y) { return (juce::uint32)(s.hashCode() ^ (x * 31 + y * 7919)) * 2654435761u; }
 }
 
@@ -639,6 +639,7 @@ Panel::Panel(SgProcessor &p) : proc(p)
         sg_art::setLight(l);
     }
     build();
+    relocate();
     proc.keyboardState.addListener(this);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     startTimerHz(30);
@@ -1231,6 +1232,98 @@ void Panel::buildMod()
     rawText(1890, 558, "WAVE A / B", 7.5f);
 }
 
+
+/* ---------------------------------------------------------------------------- the twin console --- */
+juce::Point<float> Panel::RL(juce::Point<float> p) const
+{
+    for (auto &m : moves) if (m.from.contains(p)) return p.translated(m.dx, m.dy);
+    return p;
+}
+juce::Rectangle<float> Panel::RLR(juce::Rectangle<float> r) const
+{
+    auto c = r.getCentre(), n = RL(c);
+    return r.translated(n.x - c.x, n.y - c.y);
+}
+void Panel::relocate()
+{
+    /* the twins: each layer's two rows (the oscillator side, the filter side) cut into blocks and laid in three lines,
+       each line with its sections' names above it */
+    struct G { float x0, x1; bool osc; int line; float gx0, off; };
+    const G gs[] = { { 30, 812, true, 0, 50, 176 },      /* LFO 1, DDS MODULATOR (the twin's plaque at their left) */
+                     { 812, 1285, true, 1, 814, 4 },     /* OSCILLATORS, MIXER */
+                     { 714, 1172, false, 1, 716, 478 },  /* ENVELOPES */
+                     { 14, 714, false, 2, 40, 4 },       /* VCF, VCA */
+                     { 1172, 1285, false, 2, 1174, 700 } }; /* DLY */
+    const float rowY[2][2][2] = { { { 112, 272 }, { 286, 462 } }, { { 463, 626 }, { 634, 812 } } };   /* [filter][twin] */
+    const float rowTop[2][2] = { { 116, 290 }, { 464, 638 } };
+    auto lineTop = [](int k) { return TWIN_Y + TWIN_LINE * (float)k; };
+    auto gmove = [&](const G &g, int t) {
+        int f = g.osc ? 0 : 1;
+        return Move{ { g.x0, rowY[f][t][0], g.x1 - g.x0, rowY[f][t][1] - rowY[f][t][0] }, TWIN_X[t] + g.off - g.gx0, lineTop(g.line) + 20.0f - rowTop[f][t] };
+    };
+    moves.clear();
+    for (int t = 0; t < 2; t++) for (auto &g : gs) moves.push_back(gmove(g, t));
+    /* CHIMERA between the twins and the shared sections; below it the performance, the arpeggiator, MOD ASSIGN,
+       LFO 2, the portamento and the bender, the delay, the light and the ribbon */
+    const float S1 = 858.0f, S2 = 1036.0f;
+    auto mv = [&](juce::Rectangle<float> from, float cx0, float cy0, float nx, float ny) { moves.push_back({ from, nx - cx0, ny - cy0 }); };
+    mv({ 0, 942, 1960, 138 }, 0, 942, 0, CHIM_Y);
+    mv({ 1285, 112, 670, 144 }, 1292, 116, 14, S1);       /* HOLD, KEYBOARD, LAYER, VOICE ASSIGN */
+    mv({ 1285, 256, 670, 144 }, 1296, 258, 694, S1);      /* ARPEGGIATOR / SEQUENCER */
+    mv({ 1285, 400, 670, 168 }, 1292, 402, 1226, S1);     /* MOD ASSIGN */
+    mv({ 1280, 568, 412, 262 }, 1290, 570, 14, S2);       /* LFO 2, DEST, the amounts */
+    mv({ 1280, 830, 412, 112 }, 1290, 832, 430, S2);      /* OCTAVE, PORTAMENTO */
+    mv({ 20, 812, 260, 130 }, 60, 826, 450, S2 + 122);    /* the bender */
+    mv({ 1692, 568, 263, 164 }, 1700, 580, 850, S2);      /* DELAY */
+    mv({ 1692, 732, 263, 210 }, 1700, 736, 1124, S2);     /* LIGHT */
+    mv({ 280, 812, 1010, 130 }, 300, 828, 1400, S2 + 74); /* the ribbon (made shorter below) */
+
+    for (auto &o : owned) {
+        auto b = o->getBounds().toFloat();
+        auto n = RL(b.getCentre());
+        o->setBounds(b.translated(n.x - b.getCentreX(), n.y - b.getCentreY()).toNearestInt());
+        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(1400, (int)(S2 + 92), 546, 80);
+    }
+    for (auto &t : texts) t.at = RL(t.at);
+    for (auto &s : slates) s = RLR(s);
+    for (auto &b : boxes) b.r = RLR(b.r);
+    for (auto &p : played) p = RL(p);
+    /* the sections' names: the twins' (between their rows until now) once for each twin, above its line */
+    std::vector<Head> nh;
+    std::vector<Zoom> twinZooms;
+    for (auto &hd : heads) {
+        float cx = (hd.x0 + hd.x1) * 0.5f;
+        bool oscName = hd.y > 268 && hd.y < 298, filtName = hd.y > 612 && hd.y < 646;
+        if ((oscName || filtName) && cx < 1285) {
+            for (int t = 0; t < 2; t++)
+                for (auto &g : gs)
+                    if (g.osc == oscName && cx >= g.x0 && cx < g.x1) {
+                        auto m = gmove(g, t);
+                        float x0 = std::max(hd.x0, g.x0 + 4.0f) + m.dx, x1 = std::min(hd.x1, g.x1 - 4.0f) + m.dx, y = lineTop(g.line) + 10.0f;
+                        nh.push_back({ hd.title, x0, x1, y, false });
+                        twinZooms.push_back({ { x0 - 6.0f, lineTop(g.line) + 1.0f, x1 - x0 + 12.0f, TWIN_LINE - 2.0f }, hd.title, (x0 + x1) * 0.5f, y + 6.0f });
+                    }
+            continue;
+        }
+        auto n = RL({ cx, hd.y });
+        nh.push_back({ hd.title, hd.x0 + n.x - cx, hd.x1 + n.x - cx, n.y, hd.white });
+    }
+    nh.push_back({ "RIBBON", 1400.0f, 1946.0f, S2 + 16.0f, false });
+    heads = nh;
+    static const char *twinNames[] = { "LFO 1", "DDS MODULATOR", "OSCILLATORS", "MIXER", "VCF", "VCA", "ENVELOPES", "DLY" };
+    std::vector<Zoom> nz;
+    for (auto &z : zooms) {
+        bool twin = false;
+        for (auto *n : twinNames) if (z.title == n) twin = true;
+        if (twin) continue;
+        auto a = RLR(z.area);
+        auto p = RL({ z.x, z.y });
+        nz.push_back({ a, z.title, p.x, p.y });
+    }
+    for (auto &z : twinZooms) nz.push_back(z);
+    zooms = nz;
+}
+
 /* ------------------------------------------------------------------------------- CHIMERA --- */
 /* the strip along the bottom (the plugin's own): CHIMERA wakes the monster - the twins talking to each other, the
  * waves scanned, the filter's other modes and the folder, DIRT and CRUSH, a reverb, the delay crossing over; and,
@@ -1419,13 +1512,14 @@ void Panel::paintOverChildren(juce::Graphics &g)
         const bool awake = proc.value(P_CHIMERA) > 0.5f;
         if (!awake) {
             g.setColour(Colour(0xff0c0d10).withAlpha(0.42f));
-            g.fillRoundedRectangle(juce::Rectangle<float>(526.0f, 946.0f, 1284.0f, 124.0f), 6.0f);
+            g.fillRoundedRectangle(juce::Rectangle<float>(526.0f, 946.0f + CHIM_Y - 942.0f, 1284.0f, 124.0f), 6.0f);
         } else {
-            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 466.0f, 1004.0f, Colour(0x002ef0ff), 466.0f + 70.0f, 1004.0f, true);
-            g.setGradientFill(gl); g.fillEllipse(396.0f, 934.0f, 140.0f, 140.0f);
+            const float cy = CHIM_Y - 942.0f;
+            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 466.0f, 1004.0f + cy, Colour(0x002ef0ff), 466.0f + 70.0f, 1004.0f + cy, true);
+            g.setGradientFill(gl); g.fillEllipse(396.0f, 934.0f + cy, 140.0f, 140.0f);
             g.setColour(Colour(0xff2ef0ff).withAlpha(0.55f));
-            g.fillRect(14.0f, 942.0f, 1932.0f, 1.2f);
-            g.fillRect(14.0f, 1073.0f, 1932.0f, 1.2f);
+            g.fillRect(14.0f, 942.0f + cy, 1932.0f, 1.2f);
+            g.fillRect(14.0f, 1073.0f + cy, 1932.0f, 1.2f);
         }
     }
     const auto &L = sg_art::light();
@@ -1519,7 +1613,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
     const float px = 1.0f / juce::jmax(0.5f, density);   /* (one screen pixel, in panel units) */
     /* the white powder-coated steel: its colour, the coat thicker and thinner, the slate print on it, the coat's
        fine orange-peel over all of it (the print is under the clear top of the coat), the lamp's fall-off */
-    g.setColour(Colour(0xffe9e7e1));
+    g.setColour(Colour(0xff2a2d31));      /* (graphite: anodised aluminium, bead-blasted) */
     g.fillRect(face);
     sg_art::coatPatches(g, face);
     juce::uint32 sd = 3;
@@ -1527,24 +1621,30 @@ void Panel::paintFace(juce::Graphics &g, float density)
     for (auto &b : boxes) if (b.slate) sg_art::slateField(g, b.r, sd++);
     sg_art::coatFace(g, face, density);
     sg_art::lampFalloff(g, face);
-    /* the layers' names at the left of their rows, the halves parted by a fine rule */
-    for (int blk = 0; blk < 2; blk++)
-        for (int m = 0; m < 2; m++) {
-            float y0 = (m ? 233.0f : 58.0f) + (blk ? 413.0f : 68.0f);
-            auto r = juce::Rectangle<float>(18.0f, y0 + 2.0f, 22.0f, 138.0f);
-            g.setColour(m ? juce::Colour(0xff12b8cf) : C_INK);
-            g.fillRoundedRectangle(r.withWidth(3.0f).translated(25.0f, 0), 1.5f);
-            juce::Graphics::ScopedSaveState ss(g);
-            g.addTransform(juce::AffineTransform::rotation(-PI * 0.5f, r.getCentreX(), r.getCentreY()));
-            print(g, m ? "LOWER" : "UPPER", juce::Rectangle<float>(r.getHeight(), r.getWidth()).withCentre(r.getCentre()), 11.0f,
-                  juce::Justification::centred, m ? juce::Colour(0xff0d8fa3) : C_INK, true);
-        }
-    g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, 459.0f, 1262.0f, 1.0f);
-    g.setColour(juce::Colours::white.withAlpha(0.6f)); g.fillRect(18.0f, 460.0f, 1262.0f, 1.0f);
-    g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(1288.0f, 116.0f, 1.0f, 812.0f);
-    g.setColour(juce::Colours::white.withAlpha(0.6f)); g.fillRect(1289.0f, 116.0f, 1.0f, 812.0f);
-    g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, 113.0f, 1924.0f, 1.0f);
-    g.setColour(juce::Colours::white.withAlpha(0.6f)); g.fillRect(18.0f, 114.0f, 1924.0f, 1.0f);
+    /* the twins: each in its own recessed bay, its plaque at the top left; CHIMERA's bay between them and the rest */
+    for (int t = 0; t < 2; t++) {
+        auto bay = juce::Rectangle<float>(TWIN_X[t] - 6.0f, TWIN_Y - 4.0f, 960.0f, TWIN_LINE * 3.0f + 4.0f);
+        g.setColour(Colour(0xff000000).withAlpha(0.22f)); g.drawRoundedRectangle(bay.translated(0.6f, 0.6f), 7.0f, 1.4f);
+        g.setColour(Colour(0xffffffff).withAlpha(0.07f)); g.drawRoundedRectangle(bay.translated(-0.4f, -0.4f), 7.0f, 1.0f);
+        auto pl = juce::Rectangle<float>(TWIN_X[t] + 8.0f, TWIN_Y + 24.0f, 150.0f, 160.0f);
+        g.setColour(Colour(0xff15171a)); g.fillRoundedRectangle(pl, 5.0f);
+        g.setColour(Colour(0xffffffff).withAlpha(0.06f)); g.drawRoundedRectangle(pl.reduced(0.5f), 5.0f, 1.0f);
+        g.setColour(t ? Colour(0xff12b8cf) : C_WHITE.withAlpha(0.85f));
+        g.fillRoundedRectangle(pl.getX() + 14.0f, pl.getY() + 18.0f, 4.0f, 124.0f, 2.0f);
+        print(g, t ? "LOWER" : "UPPER", { pl.getX() + 28.0f, pl.getY() + 22.0f, 116.0f, 30.0f }, 21.0f, juce::Justification::centredLeft,
+              t ? Colour(0xff2fd2e6) : C_WHITE, true);
+        print(g, t ? "TWIN  B" : "TWIN  A", { pl.getX() + 28.0f, pl.getY() + 54.0f, 116.0f, 16.0f }, 9.5f, juce::Justification::centredLeft, C_DIM, true);
+        print(g, "10 VOICES", { pl.getX() + 28.0f, pl.getY() + 104.0f, 116.0f, 14.0f }, 8.5f, juce::Justification::centredLeft, C_DIM, true);
+        print(g, "BINAURAL", { pl.getX() + 28.0f, pl.getY() + 120.0f, 116.0f, 14.0f }, 8.5f, juce::Justification::centredLeft, C_DIM, true);
+    }
+    {
+        auto line = [&](float y) {
+            g.setColour(Colour(0xff000000).withAlpha(0.3f)); g.fillRect(18.0f, y, 1924.0f, 1.0f);
+            g.setColour(Colour(0xffffffff).withAlpha(0.07f)); g.fillRect(18.0f, y + 1.0f, 1924.0f, 1.0f);
+        };
+        line(108.0f);
+        line(852.0f);
+    }
     /* the strip's frames */
     for (auto &b : boxes) {
         if (b.slate) continue;
@@ -1562,7 +1662,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
     for (int m = 0; m < 2; m++) {
         float y0 = m ? 233.0f : 58.0f;
         for (auto x : { 1074.0f, 1182.0f, 2056.0f, 2280.0f }) {
-            auto q = M(x, y0);
+            auto q = RL(M(x, y0));
             juce::Rectangle<float> nb(q.x, q.y, 14, 14);
             g.setColour(C_WHITE.withAlpha(0.85f)); g.drawRect(nb, 0.8f);
             print(g, x == 1074.0f || x == 2056.0f ? "1" : "2", nb, 9.0f, juce::Justification::centred, C_WHITE);
@@ -1668,8 +1768,8 @@ void Panel::paintFace(juce::Graphics &g, float density)
         ga.addLineOfText(nf, "SUPER GEMEIN", 1300.0f, 62.0f);
         juce::Path np; ga.createPath(np);
         g.setColour(C_INK); g.fillPath(np);
-        print(g, "20 VOICE DUAL LAYER POLYPHONIC BINAURAL HYBRID", { 1300, 70, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
-        print(g, "SYNTHESIZER WITH SUPER-WAVE OSCILLATORS", { 1300, 86, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
+        print(g, "TWO TWINS  -  TWENTY VOICES  -  ONE CHIMERA", { 1300, 70, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
+        print(g, "a binaural hybrid polysynth by swtdr34mz", { 1300, 86, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
         g.setColour(C_INK); g.fillRect(1280.0f, 18.0f, 1.6f, 82.0f);
         if (tag.isValid()) {
             float th = 20.0f, tw = th * (float)tag.getWidth() / (float)tag.getHeight();

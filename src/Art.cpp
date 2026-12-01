@@ -124,7 +124,7 @@ void slateField(juce::Graphics &g, juce::Rectangle<float> r, juce::uint32 seed)
             }
     }
     juce::Path p; p.addRoundedRectangle(r, 1.5f);
-    juce::ColourGradient base(Colour(0xff57556a), r.getX(), r.getY(), Colour(0xff444254), r.getRight(), r.getBottom(), false);
+    juce::ColourGradient base(Colour(0xff1e2024), r.getX(), r.getY(), Colour(0xff16181b), r.getRight(), r.getBottom(), false);
     g.setGradientFill(base); g.fillPath(p);
     {
         juce::Graphics::ScopedSaveState ss(g);
