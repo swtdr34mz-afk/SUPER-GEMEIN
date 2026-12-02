@@ -1401,30 +1401,36 @@ void Panel::relocate()
     auto mv = [&](juce::Rectangle<float> from, float cx0, float cy0, float nx, float ny) { moves.push_back({ from, nx - cx0, ny - cy0 }); };
     mv({ 30, 112, 1255, 160 }, 50, 116, 300, L1);           /* the oscillator line */
     mv({ 14, 463, 1271, 163 }, 40, 464, 300, L2);           /* the filter line */
-    mv({ 1692, 568, 263, 164 }, 1700, 580, 1560, 128);      /* DELAY */
-    mv({ 1692, 732, 263, 210 }, 1700, 736, 1560, 302);      /* LIGHT */
+    mv({ 1692, 568, 263, 164 }, 1700, 580, 1619, 128);      /* DELAY */
+    mv({ 1692, 732, 263, 210 }, 1700, 736, 1619, 302);      /* LIGHT */
     mv({ 1285, 112, 290, 144 }, 1292, 116, 14, S1);         /* HOLD, KEYBOARD */
     mv({ 1576, 112, 136, 144 }, 1578, 116, -4000, S1);      /* (LAYER: the edit block does it now) */
-    mv({ 1712, 112, 243, 144 }, 1716, 116, 306, S1);        /* VOICE ASSIGN */
-    mv({ 1285, 256, 670, 144 }, 1296, 258, 600, S1);        /* ARPEGGIATOR / SEQUENCER */
-    mv({ 1285, 400, 670, 168 }, 1292, 402, 1140, S1);       /* MOD ASSIGN */
+    mv({ 1712, 112, 243, 144 }, 1716, 116, 382, S1);        /* VOICE ASSIGN */
+    mv({ 1285, 256, 670, 144 }, 1296, 258, 703, S1);        /* ARPEGGIATOR / SEQUENCER */
+    mv({ 1285, 400, 670, 168 }, 1292, 402, 1290, S1);       /* MOD ASSIGN */
     mv({ 1280, 568, 412, 262 }, 1290, 570, 14, S2);         /* LFO 2, DEST, the amounts */
     mv({ 1280, 830, 412, 112 }, 1290, 832, 440, S2);        /* OCTAVE, PORTAMENTO */
     mv({ 20, 812, 260, 130 }, 60, 826, 470, S2 + 128);      /* the bender */
-    mv({ 280, 812, 1010, 130 }, 300, 828, 860, S2 + 70);    /* the ribbon (its own size below) */
+    mv({ 280, 812, 1010, 130 }, 300, 828, 860, S2 + 30);    /* the ribbon (its own size below) */
+    /* CHIMERA beside LFO 2 and the portamento, under the ribbon: its name and WAKE at the left, two rows of parts */
+    mv({ 0, 942, 400, 138 }, 200, 984, 950, 812);            /* the name */
+    mv({ 400, 942, 126, 138 }, 466, 1004, 950, 944);         /* WAKE */
+    mv({ 526, 942, 744, 138 }, 530, 946, 1046, 786);         /* TWINS, SCAN, FILTER */
+    mv({ 1270, 942, 690, 138 }, 1278, 946, 1050, 897);       /* DIRT, SPACE, PLAY */
     auto gone = [](juce::Point<float> p) { return p.x < -1000.0f; };
     for (auto &o : owned) {
         auto b = o->getBounds().toFloat();
         auto n = RL(b.getCentre());
         o->setBounds(b.translated(n.x - b.getCentreX(), n.y - b.getCentreY()).toNearestInt());
         if (gone(n)) o->setVisible(false);
-        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(860, (int)(S2 + 96), 1080, 84);
+        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(860, (int)(S2 + 20), 1086, 72);
     }
     std::vector<Text> nt;
     for (auto &t : texts) { t.at = RL(t.at); if (!gone(t.at)) nt.push_back(t); }
     texts = nt;
     std::vector<juce::Rectangle<float>> ns;
-    for (auto &s : slates) { s = RLR(s); if (!gone(s.getCentre())) ns.push_back(s); }
+    for (auto &s : slates) { if (s.getY() > 936.0f && s.getWidth() > 1500.0f) continue; s = RLR(s); if (!gone(s.getCentre())) ns.push_back(s); }
+    ns.push_back({ 860.0f, 782.0f, 1086.0f, 236.0f });   /* (CHIMERA's field) */
     slates = ns;
     for (auto &b : boxes) b.r = RLR(b.r);
     for (auto &p : played) p = RL(p);
@@ -1442,7 +1448,7 @@ void Panel::relocate()
         if (gone(n)) continue;
         nh.push_back({ hd.title, hd.x0 + n.x - cx, hd.x1 + n.x - cx, n.y, hd.white });
     }
-    nh.push_back({ "RIBBON", 860.0f, 1940.0f, S2 + 10.0f, false });
+    nh.push_back({ "RIBBON", 860.0f, 1940.0f, S2 + 6.0f, false });
     nh.push_back({ "EDIT", 26.0f, 272.0f, 128.0f, false });
     heads = nh;
     std::vector<Zoom> nz;
@@ -1460,60 +1466,6 @@ void Panel::relocate()
     }
     zooms = nz;
     buildEdit();
-    /* CHIMERA behind its lid unless it was left open */
-    lid = std::make_unique<ChimeraLid>(*this);
-    addChildComponent(*lid);
-    lid->setBounds(12, 942, 1936, 134);
-    struct Close : juce::Component {
-        Panel &p; explicit Close(Panel &pp) : p(pp) {}
-        void paint(juce::Graphics &g) override {
-            g.setColour(Colour(0xffe8e6e0).withAlpha(isMouseOver() ? 0.95f : 0.7f));
-            g.setFont(Fonts::get().label(10.0f)); g.drawText("CLOSE", getLocalBounds(), juce::Justification::centred);
-            g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 3.0f, 0.8f);
-        }
-        void mouseDown(const juce::MouseEvent &) override { p.setChimeraOpen(false); }
-        void mouseEnter(const juce::MouseEvent &) override { repaint(); }
-        void mouseExit(const juce::MouseEvent &) override { repaint(); }
-    };
-    lidClose = std::make_unique<Close>(*this);
-    addAndMakeVisible(*lidClose);
-    lidClose->setBounds(24, 1052, 58, 18);
-    setChimeraOpen(SgProcessor::setting("chimeraOpen", 0) > 0.5);
-}
-
-void Panel::setChimeraOpen(bool open)
-{
-    lid->setVisible(!open);
-    if (open) lid->toBack(); else lid->toFront(false);
-    lidClose->setVisible(open);
-    SgProcessor::remember({ { "chimeraOpen", open ? 1.0 : 0.0 } });
-    repaint();
-}
-void ChimeraLid::mouseDown(const juce::MouseEvent &) { panel.setChimeraOpen(true); }
-void ChimeraLid::paint(juce::Graphics &g)
-{
-    auto r = getLocalBounds().toFloat().reduced(1.0f);
-    /* a brushed plate over the strip, two screws, the name engraved, CHIMERA's LED */
-    juce::ColourGradient bg(Colour(0xff4a4858), 0, r.getY(), Colour(0xff3a3947), 0, r.getBottom(), false);
-    g.setGradientFill(bg); g.fillRoundedRectangle(r, 6.0f);
-    g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(r.reduced(0.5f), 6.0f, 1.0f);
-    for (float x : { r.getX() + 18.0f, r.getRight() - 18.0f }) {
-        juce::ColourGradient sc(Colour(0xffd8d8dc), x - 4, r.getCentreY() - 4, Colour(0xff6c6c74), x + 4, r.getCentreY() + 4, false);
-        g.setGradientFill(sc); g.fillEllipse(x - 6, r.getCentreY() - 6, 12, 12);
-        g.setColour(Colour(0xff2a2a30)); g.drawLine(x - 4, r.getCentreY() - 1, x + 4, r.getCentreY() + 1, 1.4f);
-    }
-    auto &F = Fonts::get();
-    g.setFont(F.heading(34.0f));
-    g.setColour(Colour(0x55000000)); g.drawText("CHIMERA", r.translated(0, 1.2f).withTrimmedBottom(26), juce::Justification::centred);
-    g.setColour(Colour(0xffe9e8f0)); g.drawText("CHIMERA", r.withTrimmedBottom(26), juce::Justification::centred);
-    g.setFont(F.label(11.0f)); g.setColour(Colour(0xffc8c7d2));
-    g.drawText("THE MONSTER MODE  -  CLICK TO OPEN", r.withTrimmedTop(70), juce::Justification::centred);
-    bool awake = panel.proc.value(P_CHIMERA) > 0.5f;
-    auto led = juce::Rectangle<float>(r.getCentreX() - 130.0f, r.getCentreY() - 18.0f, 10.0f, 10.0f);
-    if (awake) { g.setColour(Colour(0x552ef0ff)); g.fillEllipse(led.expanded(6.0f)); }
-    g.setColour(awake ? Colour(0xff2ef0ff) : Colour(0xff23252b)); g.fillEllipse(led);
-    g.setFont(F.label(10.0f)); g.setColour(Colour(0xffc8c7d2));
-    g.drawText(awake ? "AWAKE" : "ASLEEP", led.withWidth(60).translated(-70.0f, -1.0f).withHeight(12.0f), juce::Justification::centredRight);
 }
 
 /* the edit block: which layer the one panel edits - UPPER, LOWER, or BOTH at once; the panel's caps take its colour */
@@ -1736,17 +1688,14 @@ void Panel::paintOverChildren(juce::Graphics &g)
 {
     {   /* CHIMERA: asleep, its sections dimmed; awake, a cyan glow round its button and along the strip */
         const bool awake = proc.value(P_CHIMERA) > 0.5f;
-        if (lid && lid->isVisible()) {}
-        else if (!awake) {
+        if (!awake) {
             g.setColour(Colour(0xff0c0d10).withAlpha(0.42f));
-            g.fillRoundedRectangle(juce::Rectangle<float>(526.0f, 946.0f + CHIM_Y - 942.0f, 1284.0f, 124.0f), 6.0f);
+            g.fillRoundedRectangle(juce::Rectangle<float>(1040.0f, 784.0f, 904.0f, 232.0f), 6.0f);
         } else {
-            const float cy = CHIM_Y - 942.0f;
-            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 466.0f, 1004.0f + cy, Colour(0x002ef0ff), 466.0f + 70.0f, 1004.0f + cy, true);
-            g.setGradientFill(gl); g.fillEllipse(396.0f, 934.0f + cy, 140.0f, 140.0f);
+            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 950.0f, 944.0f, Colour(0x002ef0ff), 950.0f + 70.0f, 944.0f, true);
+            g.setGradientFill(gl); g.fillEllipse(880.0f, 874.0f, 140.0f, 140.0f);
             g.setColour(Colour(0xff2ef0ff).withAlpha(0.55f));
-            g.fillRect(14.0f, 942.0f + cy, 1932.0f, 1.2f);
-            g.fillRect(14.0f, 1073.0f + cy, 1932.0f, 1.2f);
+            g.drawRoundedRectangle(860.5f, 782.5f, 1085.0f, 235.0f, 5.0f, 1.2f);
         }
     }
     const auto &L = sg_art::light();
@@ -1859,7 +1808,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
             g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, y, 1924.0f, 1.0f);
             g.setColour(Colour(0xffffffff).withAlpha(0.5f)); g.fillRect(18.0f, y + 1.0f, 1924.0f, 1.0f);
         };
-        line(108.0f); line(500.0f); line(936.0f);
+        line(108.0f); line(500.0f); line(682.0f);
     }
     /* the strip's frames */
     for (auto &b : boxes) {
@@ -2087,7 +2036,6 @@ void Panel::timerCallback()
     blinkPhase++;
     int m = sel();
     if (m != shownLayer) retone();
-    if (lid && lid->isVisible() && (blinkPhase % 8) == 0) lid->repaint();
     if (gridMode() == SEQ || proc.seqRecStep[m].load() >= 0) seqCache = proc.seqShown(m);
     if (splitLearn) {
         int n = lastOn.exchange(-1);

@@ -138,17 +138,6 @@ public:
 };
 
 /* the window at the top left: the performance, what was touched last; a click (or right-click) lists every one */
-/* CHIMERA's lid: closed, the strip is out of the way (its LED says whether CHIMERA is awake); a click opens it */
-class ChimeraLid : public juce::Component
-{
-public:
-    explicit ChimeraLid(Panel &p) : panel(p) {}
-    void paint(juce::Graphics &) override;
-    void mouseDown(const juce::MouseEvent &) override;
-private:
-    Panel &panel;
-};
-
 class Display : public juce::Component
 {
 public:
@@ -253,7 +242,7 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 1960, H = 1080;
+    static constexpr int W = 1960, H = 1028;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
     juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
@@ -281,10 +270,7 @@ private:
     juce::Rectangle<float> RLR(juce::Rectangle<float> r) const;
     void relocate();
     void buildEdit();
-    void setChimeraOpen(bool open);
-    std::unique_ptr<ChimeraLid> lid;
-    std::unique_ptr<juce::Component> lidClose;
-    friend class ChimeraLid;
+
     void retone();
     bool editBoth = false;
     int shownLayer = -1;
