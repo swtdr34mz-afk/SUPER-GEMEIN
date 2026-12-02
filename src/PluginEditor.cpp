@@ -446,7 +446,7 @@ void Display::paint(juce::Graphics &g)
                          : juce::String("MOD ASSIGN: 1-8 SOURCE, A-H DEST");
         }
     }
-    if (SgProcessor::setting("lcdCarRadio", 1) > 0.5) {
+    if (SgProcessor::setting("lcdCarRadio", 0) > 0.5) {
         g.fillAll(Colour(0xff2a2d31));
         paintCarRadio(g, *this, panel, P.getProgramName(prog), prog, l1, l2);
         return;
@@ -1393,98 +1393,118 @@ juce::Rectangle<float> Panel::RLR(juce::Rectangle<float> r) const
 }
 void Panel::relocate()
 {
-    /* one panel in the order of the signal: the oscillator line, then the filter line, the edit block at their left,
-       DELAY and LIGHT at their right; below them the playing sections, the arpeggiator, MOD ASSIGN, LFO 2, the
-       portamento, the bender and the ribbon; CHIMERA (behind its lid) along the bottom */
-    const float L1 = 140.0f, L2 = 330.0f, S1 = 510.0f, S2 = 690.0f;
-    moves.clear();
-    auto mv = [&](juce::Rectangle<float> from, float cx0, float cy0, float nx, float ny) { moves.push_back({ from, nx - cx0, ny - cy0 }); };
-    mv({ 30, 112, 1255, 160 }, 50, 116, 300, L1);           /* the oscillator line */
-    mv({ 14, 463, 1271, 163 }, 40, 464, 300, L2);           /* the filter line */
-    mv({ 1692, 568, 263, 164 }, 1700, 580, 1619, 128);      /* DELAY */
-    mv({ 1692, 732, 263, 210 }, 1700, 736, 1619, 302);      /* LIGHT */
-    mv({ 1285, 112, 290, 144 }, 1292, 116, 14, S1);         /* HOLD, KEYBOARD */
-    mv({ 1576, 112, 136, 144 }, 1578, 116, -4000, S1);      /* (LAYER: the edit block does it now) */
-    mv({ 1712, 112, 243, 144 }, 1716, 116, 382, S1);        /* VOICE ASSIGN */
-    mv({ 1285, 256, 670, 144 }, 1296, 258, 703, S1);        /* ARPEGGIATOR / SEQUENCER */
-    mv({ 1285, 400, 670, 168 }, 1292, 402, 1290, S1);       /* MOD ASSIGN */
-    mv({ 1280, 568, 412, 262 }, 1290, 570, 14, S2);         /* LFO 2, DEST, the amounts */
-    mv({ 1280, 830, 412, 112 }, 1290, 832, 440, S2);        /* OCTAVE, PORTAMENTO */
-    mv({ 20, 812, 260, 130 }, 60, 826, 470, S2 + 128);      /* the bender */
-    mv({ 280, 812, 1010, 130 }, 300, 828, 860, S2 + 30);    /* the ribbon (its own size below) */
-    /* CHIMERA beside LFO 2 and the portamento, under the ribbon: its name and WAKE at the left, two rows of parts */
-    mv({ 0, 942, 400, 138 }, 200, 984, 950, 812);            /* the name */
-    mv({ 400, 942, 126, 138 }, 466, 1004, 950, 944);         /* WAKE */
-    mv({ 526, 942, 744, 138 }, 530, 946, 1046, 786);         /* TWINS, SCAN, FILTER */
-    mv({ 1270, 942, 690, 138 }, 1278, 946, 1050, 897);       /* DIRT, SPACE, PLAY */
+    /* a grid of framed sections, row by row, each row filling the width (as PIPAPO, PROBLEM 6, HD-0815):
+       1  LFO 1 | DDS MODULATOR | OSCILLATORS | MIXER | VCF
+       2  EDIT | VCA | ENVELOPES | DLY | DELAY | LIGHT
+       3  HOLD | KEYBOARD | VOICE ASSIGN | ARPEGGIATOR / SEQUENCER | MOD ASSIGN
+       4  LFO 2 / DEST | PERFORMANCE (portamento, bender, ribbon) | CHIMERA */
+    struct T { const char *title; juce::Rectangle<float> from, content; float w = 0; };
+    using R = juce::Rectangle<float>;
+    std::vector<std::vector<T>> rows = {
+        { { "LFO 1", R(30, 112, 316, 160), R(52, 118, 294, 150) },
+          { "DDS MODULATOR", R(346, 112, 468, 160), R(350, 118, 465, 150) },
+          { "OSCILLATORS", R(814, 112, 348, 160), R(806, 118, 356, 150) },
+          { "MIXER", R(1162, 112, 123, 160), R(1165, 118, 97, 150) },
+          { "VCF", R(14, 463, 488, 163), R(40, 466, 460, 156) } },
+        { { "EDIT", R(), R(0, 0, 250, 160) },
+          { "VCA", R(502, 463, 212, 163), R(505, 466, 207, 156) },
+          { "ENVELOPES", R(714, 463, 458, 163), R(714, 466, 456, 156) },
+          { "DLY", R(1172, 463, 113, 163), R(1175, 466, 93, 156) },
+          { "DELAY", R(1692, 568, 263, 164), R(1700, 604, 248, 124) },
+          { "LIGHT", R(1692, 732, 263, 210), R(1700, 752, 248, 184) } },
+        { { "HOLD", R(1285, 112, 134, 144), R(1292, 134, 126, 122) },
+          { "KEYBOARD", R(1419, 112, 157, 144), R(1420, 134, 155, 122) },
+          { "VOICE ASSIGN", R(1712, 112, 243, 144), R(1715, 134, 233, 122) },
+          { "ARPEGGIATOR / SEQUENCER", R(1285, 256, 670, 144), R(1296, 268, 510, 130) },
+          { "MOD ASSIGN", R(1285, 400, 670, 168), R(1292, 416, 656, 152) } },
+        { { "LFO 2  /  DEST", R(1280, 568, 412, 262), R(1288, 590, 384, 240) },
+          { "PERFORMANCE", R(), R(0, 0, 420, 240) },
+          { "", R(), R(0, 0, 1090, 240) } } };
+    const float rowY[4] = { 118, 316, 538, 716 }, rowH[4] = { 192, 216, 172, 270 }, X0 = 12, WR = 1936, G = 6;
+    moves.clear(); tiles.clear();
+    juce::Rectangle<float> perf, chim, edit;
+    for (int r = 0; r < 4; r++) {
+        float sum = 0; for (auto &t : rows[(size_t)r]) sum += t.content.getWidth() + 24.0f;
+        float extra = (WR - sum - G * (float)(rows[(size_t)r].size() - 1)) / (float)rows[(size_t)r].size(), x = X0;
+        for (auto &t : rows[(size_t)r]) {
+            float w = t.content.getWidth() + 24.0f + extra;
+            R tile(x, rowY[r], w, rowH[r]);
+            x += w + G;
+            juce::String ti(t.title);
+            if (ti == "PERFORMANCE") perf = tile;
+            if (ti.isEmpty()) { chim = tile; continue; }
+            if (ti == "EDIT") edit = tile;
+            tiles.push_back({ tile, ti });
+            if (t.from.isEmpty()) continue;
+            float nx = tile.getX() + (w - t.content.getWidth()) * 0.5f, ny = tile.getY() + 26.0f;
+            moves.push_back({ t.from, nx - t.content.getX(), ny - t.content.getY() });
+        }
+    }
+    auto mv = [&](R from, float cx0, float cy0, float nx, float ny) { moves.push_back({ from, nx - cx0, ny - cy0 }); };
+    mv({ 1576, 112, 136, 144 }, 1578, 116, -4000, 0);                                   /* (LAYER: EDIT does it now) */
+    mv({ 1280, 830, 412, 112 }, 1290, 840, perf.getX() + 14, perf.getY() + 28);          /* OCTAVE, PORTAMENTO */
+    mv({ 20, 812, 260, 130 }, 60, 830, perf.getX() + 18, perf.getY() + 150);             /* the bender */
+    /* CHIMERA: its name and WAKE at the left, its parts in two rows */
+    chimTile = chim;
+    mv({ 0, 942, 400, 138 }, 200, 984, chim.getX() + 92, chim.getY() + 34);
+    mv({ 400, 942, 126, 138 }, 466, 1004, chim.getX() + 92, chim.getY() + 168);
+    mv({ 526, 942, 744, 138 }, 530, 946, chim.getX() + 190, chim.getY() + 8);
+    mv({ 1270, 942, 690, 138 }, 1278, 946, chim.getX() + 194, chim.getY() + 122);
     auto gone = [](juce::Point<float> p) { return p.x < -1000.0f; };
     for (auto &o : owned) {
         auto b = o->getBounds().toFloat();
         auto n = RL(b.getCentre());
         o->setBounds(b.translated(n.x - b.getCentreX(), n.y - b.getCentreY()).toNearestInt());
         if (gone(n)) o->setVisible(false);
-        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(860, (int)(S2 + 20), 1086, 72);
+        if (auto *rb = dynamic_cast<Ribbon *>(o.get()))
+            rb->setBounds((int)perf.getX() + 186, (int)perf.getY() + 150, (int)perf.getWidth() - 198, 72);
     }
     std::vector<Text> nt;
     for (auto &t : texts) { t.at = RL(t.at); if (!gone(t.at)) nt.push_back(t); }
     texts = nt;
-    std::vector<juce::Rectangle<float>> ns;
+    std::vector<R> ns;
     for (auto &s : slates) { if (s.getY() > 936.0f && s.getWidth() > 1500.0f) continue; s = RLR(s); if (!gone(s.getCentre())) ns.push_back(s); }
-    ns.push_back({ 860.0f, 782.0f, 1086.0f, 236.0f });   /* (CHIMERA's field) */
+    ns.push_back(chim);
     slates = ns;
     for (auto &b : boxes) b.r = RLR(b.r);
     for (auto &p : played) p = RL(p);
-    /* the sections' names: the line's names (between the two layers' rows until now) above their line */
+    /* the names: each framed section's at its top; CHIMERA's parts keep theirs */
     std::vector<Head> nh;
-    for (auto &hd : heads) {
-        float cx = (hd.x0 + hd.x1) * 0.5f;
-        bool oscName = hd.y > 268 && hd.y < 298, filtName = hd.y > 612 && hd.y < 646;
-        if ((oscName || filtName) && cx < 1285) {
-            float dx = oscName ? 250.0f : 260.0f, y = oscName ? L1 - 12.0f : L2 - 12.0f;
-            nh.push_back({ hd.title, hd.x0 + dx, hd.x1 + dx, y, false });
-            continue;
-        }
-        auto n = RL({ cx, hd.y });
-        if (gone(n)) continue;
-        nh.push_back({ hd.title, hd.x0 + n.x - cx, hd.x1 + n.x - cx, n.y, hd.white });
-    }
-    nh.push_back({ "RIBBON", 860.0f, 1940.0f, S2 + 6.0f, false });
-    nh.push_back({ "EDIT", 26.0f, 272.0f, 128.0f, false });
-    heads = nh;
+    for (auto &hd : heads)
+        if (hd.y < 108.0f) nh.push_back(hd);
+        else if (hd.y > 940.0f) { float cx = (hd.x0 + hd.x1) * 0.5f; auto n = RL({ cx, hd.y }); nh.push_back({ hd.title, hd.x0 + n.x - cx, hd.x1 + n.x - cx, n.y, hd.white }); }
     std::vector<Zoom> nz;
-    for (auto &z : zooms) {
-        auto a = RLR(z.area);
-        auto p = RL({ z.x, z.y });
-        if (z.title == "LAYER" || gone(p)) continue;
-        bool osc = z.y > 268 && z.y < 298, filt = z.y > 612 && z.y < 646;
-        if (osc || filt) { /* (the line sections: their area moved as their line, the name above it) */
-            float dx = osc ? 250.0f : 260.0f;
-            a = juce::Rectangle<float>(z.area.getX() + dx, (osc ? L1 : L2) - 22.0f, z.area.getWidth(), 186.0f);
-            p = { z.x + dx, (osc ? L1 : L2) - 6.0f };
-        }
-        nz.push_back({ a, z.title, p.x, p.y });
+    for (auto &z : zooms)
+        if (z.y > 940.0f && z.title != "CHIMERA") nz.push_back({ RLR(z.area), z.title, RL({ z.x, z.y }).x, RL({ z.x, z.y }).y });
+    for (auto &t : tiles) {
+        nh.push_back({ t.title, t.r.getX() + 10.0f, t.r.getRight() - 10.0f, t.r.getY() + 12.0f, false });
+        nz.push_back({ t.r, t.title, t.r.getCentreX(), t.r.getY() + 18.0f });
     }
+    nz.push_back({ chim, "CHIMERA", chim.getX() + 92.0f, chim.getY() + 34.0f });
+    heads = nh;
     zooms = nz;
+    editTile = edit;
     buildEdit();
 }
 
 /* the edit block: which layer the one panel edits - UPPER, LOWER, or BOTH at once; the panel's caps take its colour */
 void Panel::buildEdit()
 {
-    auto mk = [this](const char *name, float y, std::function<void()> fn, std::function<float()> led) {
+    auto e = editTile;
+    float step = (e.getWidth() - 24.0f) / 3.0f;
+    auto mk = [&](int k, const char *name, std::function<void()> fn, std::function<float()> led) {
+        float cx = e.getX() + 12.0f + step * ((float)k + 0.5f);
         auto *b = button(true, name, 0, 0, std::move(fn), 34, 44);
-        b->setBounds(40, (int)y, 64, 70);
+        b->setBounds((int)(cx - 30.0f), (int)(e.getY() + 50.0f), 60, 66);
         b->led1 = std::move(led);
-        rawText(150, y + 24.0f, name, 15.0f, 0, 0);
-        return b;
+        rawText(cx, e.getY() + 136.0f, name, 13.0f, 1, 0);
     };
-    mk("UPPER", 160, [this] { editBoth = false; proc.setValue(P_LAYER, 0); touched(P_LAYER); retone(); },
+    mk(0, "UPPER", [this] { editBoth = false; proc.setValue(P_LAYER, 0); touched(P_LAYER); retone(); },
        [this] { return !editBoth && sel() == 0 ? 1.0f : 0.0f; });
-    mk("LOWER", 250, [this] { editBoth = false; proc.setValue(P_LAYER, 1); touched(P_LAYER); retone(); },
+    mk(1, "LOWER", [this] { editBoth = false; proc.setValue(P_LAYER, 1); touched(P_LAYER); retone(); },
        [this] { return !editBoth && sel() == 1 ? 1.0f : 0.0f; });
-    mk("BOTH", 340, [this] { editBoth = true; message("EDITING BOTH LAYERS"); retone(); }, [this] { return editBoth ? 1.0f : 0.0f; });
-    rawText(150, 444, "the knobs edit this layer", 8.0f, 0, 0);
-    rawText(150, 460, "(their colour shows which)", 8.0f, 0, 0);
+    mk(2, "BOTH", [this] { editBoth = true; message("EDITING BOTH LAYERS"); retone(); }, [this] { return editBoth ? 1.0f : 0.0f; });
+    rawText(e.getCentreX(), e.getY() + 172.0f, "the knobs edit this layer - their colour shows which", 8.0f, 1, 0);
     retone();
 }
 
@@ -1690,12 +1710,13 @@ void Panel::paintOverChildren(juce::Graphics &g)
         const bool awake = proc.value(P_CHIMERA) > 0.5f;
         if (!awake) {
             g.setColour(Colour(0xff0c0d10).withAlpha(0.42f));
-            g.fillRoundedRectangle(juce::Rectangle<float>(1040.0f, 784.0f, 904.0f, 232.0f), 6.0f);
+            g.fillRoundedRectangle(chimTile.withTrimmedLeft(180.0f).reduced(2.0f), 6.0f);
         } else {
-            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), 950.0f, 944.0f, Colour(0x002ef0ff), 950.0f + 70.0f, 944.0f, true);
-            g.setGradientFill(gl); g.fillEllipse(880.0f, 874.0f, 140.0f, 140.0f);
+            const float bx = chimTile.getX() + 92.0f, by = chimTile.getY() + 168.0f;
+            juce::ColourGradient gl(Colour(0xff2ef0ff).withAlpha(0.38f), bx, by, Colour(0x002ef0ff), bx + 70.0f, by, true);
+            g.setGradientFill(gl); g.fillEllipse(bx - 70.0f, by - 70.0f, 140.0f, 140.0f);
             g.setColour(Colour(0xff2ef0ff).withAlpha(0.55f));
-            g.drawRoundedRectangle(860.5f, 782.5f, 1085.0f, 235.0f, 5.0f, 1.2f);
+            g.drawRoundedRectangle(chimTile.reduced(0.5f), 5.0f, 1.2f);
         }
     }
     const auto &L = sg_art::light();
@@ -1797,19 +1818,13 @@ void Panel::paintFace(juce::Graphics &g, float density)
     for (auto &b : boxes) if (b.slate) sg_art::slateField(g, b.r, sd++);
     sg_art::coatFace(g, face, density);
     sg_art::lampFalloff(g, face);
-    /* the edit block at the left: the layer the panel edits */
-    {
-        auto bl = juce::Rectangle<float>(18.0f, 122.0f, 262.0f, 364.0f);
-        g.setColour(Colour(0xff000000).withAlpha(0.10f)); g.drawRoundedRectangle(bl.translated(0.6f, 0.8f), 6.0f, 1.2f);
-        g.setColour(C_INK.withAlpha(0.55f)); g.drawRoundedRectangle(bl, 6.0f, 1.1f);
+    /* the framed sections */
+    for (auto &t : tiles) {
+        g.setColour(Colour(0xffffffff).withAlpha(0.22f)); g.fillRoundedRectangle(t.r, 5.0f);
+        g.setColour(Colour(0xff000000).withAlpha(0.10f)); g.drawRoundedRectangle(t.r.translated(0.6f, 0.9f), 5.0f, 1.3f);
+        g.setColour(C_INK.withAlpha(0.42f)); g.drawRoundedRectangle(t.r, 5.0f, 1.0f);
     }
-    {
-        auto line = [&](float y) {
-            g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, y, 1924.0f, 1.0f);
-            g.setColour(Colour(0xffffffff).withAlpha(0.5f)); g.fillRect(18.0f, y + 1.0f, 1924.0f, 1.0f);
-        };
-        line(108.0f); line(500.0f); line(682.0f);
-    }
+    g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, 110.0f, 1924.0f, 1.0f);
     /* the strip's frames */
     for (auto &b : boxes) {
         if (b.slate) continue;

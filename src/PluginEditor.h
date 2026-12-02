@@ -242,7 +242,7 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 1960, H = 1028;
+    static constexpr int W = 1960, H = 996;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
     juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
@@ -273,6 +273,9 @@ private:
 
     void retone();
     bool editBoth = false;
+    struct Tile { juce::Rectangle<float> r; juce::String title; };
+    std::vector<Tile> tiles;
+    juce::Rectangle<float> chimTile, editTile;
     int shownLayer = -1;
     static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 942.0f;
 public:
