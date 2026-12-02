@@ -11,7 +11,7 @@ using sg_art::Tone;
 
 namespace {
 constexpr float PI = 3.14159265f;
-const Colour C_INK(0xffd3d0c9), C_DIM(0xff8b8e93), C_WHITE(0xfff1f0ec), C_SLATE(0xff111316), C_RED(0xffe23a35);
+const Colour C_INK(0xff35373b), C_DIM(0xff6d7075), C_WHITE(0xfff1f0ec), C_SLATE(0xff4c4a5e), C_RED(0xffe23a35);
 juce::uint32 hashOf(const juce::String &s, int x, int y) { return (juce::uint32)(s.hashCode() ^ (x * 31 + y * 7919)) * 2654435761u; }
 }
 
@@ -857,8 +857,8 @@ void Panel::buildRow(int m)
 {
     const float y0 = m ? 233.0f : 58.0f, fy = y0 + 16.0f, fl = 92.0f;
     const Tone tn = m ? sg_art::CYAN : sg_art::WHITE, dk = sg_art::DARK;
-    auto L = [m](int p) { return [m, p] { return PP(m, p); }; };
-    auto LS = [this, m](int p, int alt) { return [this, m, p, alt] { return PP(m, shift ? alt : p); }; };
+    auto L = [this](int p) { return [this, p] { return PP(sel(), p); }; };   /* (one panel: it edits the chosen layer) */
+    auto LS = [this](int p, int alt) { return [this, p, alt] { return PP(sel(), shift ? alt : p); }; };
     auto ledAt = [this](std::function<float()> l, float x, float y, float r) {
         auto *c = new Led(std::move(l), r);
         owned.emplace_back(c); addAndMakeVisible(c);
@@ -866,7 +866,7 @@ void Panel::buildRow(int m)
         c->setBounds((int)(p.x - 12), (int)(p.y - 12), 24, 24);
     };
     /* LFO 1 */
-    ledAt([this, m] { return 0.5f + 0.5f * proc.lfo1[m].load(); }, 404, y0 + 8, 2.6f);
+    ledAt([this] { return 0.5f + 0.5f * proc.lfo1[sel()].load(); }, 404, y0 + 8, 2.6f);
     fader(L(MP_L1_RATE), "RATE", 438, fy, fl, tn);
     fader(L(MP_L1_DELAY), "DELAY", 476, fy, fl, tn);
     fader(LS(MP_L1_PHASE, MP_L1_PHASE), "LR PHASE", 516, fy, fl, tn, false, "SPREAD");
@@ -942,7 +942,7 @@ void Panel::buildRow(int m)
     toggle(L(MP_E1_KTRK), 2072, y0 + 40, 3, true, { "ON", "1/2", "OFF" }, true);
     text(2084, y0 + 74, "KEYTRACK", 8.0f, 1, 1);
     toggle(L(MP_E1_MODE), 2072, y0 + 112, 3, true, { "LOOP", "INV", "NORM" }, true);
-    ledAt([this, m] { return (int)std::lround(proc.value(PP(m, MP_E1_MODE))) == EM_LOOP ? proc.env1[m].load() : 0.0f; }, 2112, y0 + 99, 2.4f);
+    ledAt([this] { return (int)std::lround(proc.value(PP(sel(), MP_E1_MODE))) == EM_LOOP ? proc.env1[sel()].load() : 0.0f; }, 2112, y0 + 99, 2.4f);
     fader(LS(MP_E1_A, MP_E1_AH), "A", 2140, fy, fl, tn, true, "AH");
     fader(LS(MP_E1_D, MP_E1_DH), "D", 2176, fy, fl, tn, true, "DH");
     fader(L(MP_E1_S), "S", 2212, fy, fl, tn, true);
@@ -971,8 +971,18 @@ void Panel::build()
     auto toggleParam = [this](int i) { proc.setValue(i, proc.value(i) > 0.5f ? 0.0f : 1.0f); touched(i); };
     auto cycle = [this](int i, int n) { proc.setValue(i, (float)(((int)std::lround(proc.value(i)) + 1) % n)); touched(i); };
 
-    buildRow(0);
-    buildRow(1);
+    {
+        size_t first = owned.size();
+        buildRow(0);
+        /* BOTH: what is turned on the one layer goes to the other too */
+        for (size_t k = first; k < owned.size(); k++)
+            if (auto *c = dynamic_cast<Control *>(owned[k].get()))
+                if (!c->mirror) c->mirror = [this, c] {
+                    if (!editBoth) return -1;
+                    int i = c->index(), l = sg_param_layer(i);
+                    return l < 0 ? -1 : PP(1 - l, i - PP(l, 0));
+                };
+    }
     /* the headers between the rows */
     head("LFO 1", 392, 644, 217);
     head("DDS MODULATOR", 652, 1060, 217);
@@ -1383,82 +1393,161 @@ juce::Rectangle<float> Panel::RLR(juce::Rectangle<float> r) const
 }
 void Panel::relocate()
 {
-    /* the twins: each layer's two rows (the oscillator side, the filter side) cut into blocks and laid in three lines,
-       each line with its sections' names above it */
-    struct G { float x0, x1; bool osc; int line; float gx0, off; };
-    const G gs[] = { { 30, 812, true, 0, 50, 176 },      /* LFO 1, DDS MODULATOR (the twin's plaque at their left) */
-                     { 812, 1285, true, 1, 814, 4 },     /* OSCILLATORS, MIXER */
-                     { 714, 1172, false, 1, 716, 478 },  /* ENVELOPES */
-                     { 14, 714, false, 2, 40, 4 },       /* VCF, VCA */
-                     { 1172, 1285, false, 2, 1174, 700 } }; /* DLY */
-    const float rowY[2][2][2] = { { { 112, 272 }, { 286, 462 } }, { { 463, 626 }, { 634, 812 } } };   /* [filter][twin] */
-    const float rowTop[2][2] = { { 116, 290 }, { 464, 638 } };
-    auto lineTop = [](int k) { return TWIN_Y + TWIN_LINE * (float)k; };
-    auto gmove = [&](const G &g, int t) {
-        int f = g.osc ? 0 : 1;
-        return Move{ { g.x0, rowY[f][t][0], g.x1 - g.x0, rowY[f][t][1] - rowY[f][t][0] }, TWIN_X[t] + g.off - g.gx0, lineTop(g.line) + 20.0f - rowTop[f][t] };
-    };
+    /* one panel in the order of the signal: the oscillator line, then the filter line, the edit block at their left,
+       DELAY and LIGHT at their right; below them the playing sections, the arpeggiator, MOD ASSIGN, LFO 2, the
+       portamento, the bender and the ribbon; CHIMERA (behind its lid) along the bottom */
+    const float L1 = 140.0f, L2 = 330.0f, S1 = 510.0f, S2 = 690.0f;
     moves.clear();
-    for (int t = 0; t < 2; t++) for (auto &g : gs) moves.push_back(gmove(g, t));
-    /* CHIMERA between the twins and the shared sections; below it the performance, the arpeggiator, MOD ASSIGN,
-       LFO 2, the portamento and the bender, the delay, the light and the ribbon */
-    const float S1 = 858.0f, S2 = 1036.0f;
     auto mv = [&](juce::Rectangle<float> from, float cx0, float cy0, float nx, float ny) { moves.push_back({ from, nx - cx0, ny - cy0 }); };
-    mv({ 0, 942, 1960, 138 }, 0, 942, 0, CHIM_Y);
-    mv({ 1285, 112, 670, 144 }, 1292, 116, 14, S1);       /* HOLD, KEYBOARD, LAYER, VOICE ASSIGN */
-    mv({ 1285, 256, 670, 144 }, 1296, 258, 694, S1);      /* ARPEGGIATOR / SEQUENCER */
-    mv({ 1285, 400, 670, 168 }, 1292, 402, 1226, S1);     /* MOD ASSIGN */
-    mv({ 1280, 568, 412, 262 }, 1290, 570, 14, S2);       /* LFO 2, DEST, the amounts */
-    mv({ 1280, 830, 412, 112 }, 1290, 832, 430, S2);      /* OCTAVE, PORTAMENTO */
-    mv({ 20, 812, 260, 130 }, 60, 826, 450, S2 + 122);    /* the bender */
-    mv({ 1692, 568, 263, 164 }, 1700, 580, 850, S2);      /* DELAY */
-    mv({ 1692, 732, 263, 210 }, 1700, 736, 1124, S2);     /* LIGHT */
-    mv({ 280, 812, 1010, 130 }, 300, 828, 1400, S2 + 74); /* the ribbon (made shorter below) */
-
+    mv({ 30, 112, 1255, 160 }, 50, 116, 300, L1);           /* the oscillator line */
+    mv({ 14, 463, 1271, 163 }, 40, 464, 300, L2);           /* the filter line */
+    mv({ 1692, 568, 263, 164 }, 1700, 580, 1560, 128);      /* DELAY */
+    mv({ 1692, 732, 263, 210 }, 1700, 736, 1560, 302);      /* LIGHT */
+    mv({ 1285, 112, 290, 144 }, 1292, 116, 14, S1);         /* HOLD, KEYBOARD */
+    mv({ 1576, 112, 136, 144 }, 1578, 116, -4000, S1);      /* (LAYER: the edit block does it now) */
+    mv({ 1712, 112, 243, 144 }, 1716, 116, 306, S1);        /* VOICE ASSIGN */
+    mv({ 1285, 256, 670, 144 }, 1296, 258, 600, S1);        /* ARPEGGIATOR / SEQUENCER */
+    mv({ 1285, 400, 670, 168 }, 1292, 402, 1140, S1);       /* MOD ASSIGN */
+    mv({ 1280, 568, 412, 262 }, 1290, 570, 14, S2);         /* LFO 2, DEST, the amounts */
+    mv({ 1280, 830, 412, 112 }, 1290, 832, 440, S2);        /* OCTAVE, PORTAMENTO */
+    mv({ 20, 812, 260, 130 }, 60, 826, 470, S2 + 128);      /* the bender */
+    mv({ 280, 812, 1010, 130 }, 300, 828, 860, S2 + 70);    /* the ribbon (its own size below) */
+    auto gone = [](juce::Point<float> p) { return p.x < -1000.0f; };
     for (auto &o : owned) {
         auto b = o->getBounds().toFloat();
         auto n = RL(b.getCentre());
         o->setBounds(b.translated(n.x - b.getCentreX(), n.y - b.getCentreY()).toNearestInt());
-        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(1400, (int)(S2 + 92), 546, 80);
+        if (gone(n)) o->setVisible(false);
+        if (auto *rb = dynamic_cast<Ribbon *>(o.get())) rb->setBounds(860, (int)(S2 + 96), 1080, 84);
     }
-    for (auto &t : texts) t.at = RL(t.at);
-    for (auto &s : slates) s = RLR(s);
+    std::vector<Text> nt;
+    for (auto &t : texts) { t.at = RL(t.at); if (!gone(t.at)) nt.push_back(t); }
+    texts = nt;
+    std::vector<juce::Rectangle<float>> ns;
+    for (auto &s : slates) { s = RLR(s); if (!gone(s.getCentre())) ns.push_back(s); }
+    slates = ns;
     for (auto &b : boxes) b.r = RLR(b.r);
     for (auto &p : played) p = RL(p);
-    /* the sections' names: the twins' (between their rows until now) once for each twin, above its line */
+    /* the sections' names: the line's names (between the two layers' rows until now) above their line */
     std::vector<Head> nh;
-    std::vector<Zoom> twinZooms;
     for (auto &hd : heads) {
         float cx = (hd.x0 + hd.x1) * 0.5f;
         bool oscName = hd.y > 268 && hd.y < 298, filtName = hd.y > 612 && hd.y < 646;
         if ((oscName || filtName) && cx < 1285) {
-            for (int t = 0; t < 2; t++)
-                for (auto &g : gs)
-                    if (g.osc == oscName && cx >= g.x0 && cx < g.x1) {
-                        auto m = gmove(g, t);
-                        float x0 = std::max(hd.x0, g.x0 + 4.0f) + m.dx, x1 = std::min(hd.x1, g.x1 - 4.0f) + m.dx, y = lineTop(g.line) + 10.0f;
-                        nh.push_back({ hd.title, x0, x1, y, false });
-                        twinZooms.push_back({ { x0 - 6.0f, lineTop(g.line) + 1.0f, x1 - x0 + 12.0f, TWIN_LINE - 2.0f }, hd.title, (x0 + x1) * 0.5f, y + 6.0f });
-                    }
+            float dx = oscName ? 250.0f : 260.0f, y = oscName ? L1 - 12.0f : L2 - 12.0f;
+            nh.push_back({ hd.title, hd.x0 + dx, hd.x1 + dx, y, false });
             continue;
         }
         auto n = RL({ cx, hd.y });
+        if (gone(n)) continue;
         nh.push_back({ hd.title, hd.x0 + n.x - cx, hd.x1 + n.x - cx, n.y, hd.white });
     }
-    nh.push_back({ "RIBBON", 1400.0f, 1946.0f, S2 + 16.0f, false });
+    nh.push_back({ "RIBBON", 860.0f, 1940.0f, S2 + 10.0f, false });
+    nh.push_back({ "EDIT", 26.0f, 272.0f, 128.0f, false });
     heads = nh;
-    static const char *twinNames[] = { "LFO 1", "DDS MODULATOR", "OSCILLATORS", "MIXER", "VCF", "VCA", "ENVELOPES", "DLY" };
     std::vector<Zoom> nz;
     for (auto &z : zooms) {
-        bool twin = false;
-        for (auto *n : twinNames) if (z.title == n) twin = true;
-        if (twin) continue;
         auto a = RLR(z.area);
         auto p = RL({ z.x, z.y });
+        if (z.title == "LAYER" || gone(p)) continue;
+        bool osc = z.y > 268 && z.y < 298, filt = z.y > 612 && z.y < 646;
+        if (osc || filt) { /* (the line sections: their area moved as their line, the name above it) */
+            float dx = osc ? 250.0f : 260.0f;
+            a = juce::Rectangle<float>(z.area.getX() + dx, (osc ? L1 : L2) - 22.0f, z.area.getWidth(), 186.0f);
+            p = { z.x + dx, (osc ? L1 : L2) - 6.0f };
+        }
         nz.push_back({ a, z.title, p.x, p.y });
     }
-    for (auto &z : twinZooms) nz.push_back(z);
     zooms = nz;
+    buildEdit();
+    /* CHIMERA behind its lid unless it was left open */
+    lid = std::make_unique<ChimeraLid>(*this);
+    addChildComponent(*lid);
+    lid->setBounds(12, 942, 1936, 134);
+    struct Close : juce::Component {
+        Panel &p; explicit Close(Panel &pp) : p(pp) {}
+        void paint(juce::Graphics &g) override {
+            g.setColour(Colour(0xffe8e6e0).withAlpha(isMouseOver() ? 0.95f : 0.7f));
+            g.setFont(Fonts::get().label(10.0f)); g.drawText("CLOSE", getLocalBounds(), juce::Justification::centred);
+            g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 3.0f, 0.8f);
+        }
+        void mouseDown(const juce::MouseEvent &) override { p.setChimeraOpen(false); }
+        void mouseEnter(const juce::MouseEvent &) override { repaint(); }
+        void mouseExit(const juce::MouseEvent &) override { repaint(); }
+    };
+    lidClose = std::make_unique<Close>(*this);
+    addAndMakeVisible(*lidClose);
+    lidClose->setBounds(24, 1052, 58, 18);
+    setChimeraOpen(SgProcessor::setting("chimeraOpen", 0) > 0.5);
+}
+
+void Panel::setChimeraOpen(bool open)
+{
+    lid->setVisible(!open);
+    if (open) lid->toBack(); else lid->toFront(false);
+    lidClose->setVisible(open);
+    SgProcessor::remember({ { "chimeraOpen", open ? 1.0 : 0.0 } });
+    repaint();
+}
+void ChimeraLid::mouseDown(const juce::MouseEvent &) { panel.setChimeraOpen(true); }
+void ChimeraLid::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat().reduced(1.0f);
+    /* a brushed plate over the strip, two screws, the name engraved, CHIMERA's LED */
+    juce::ColourGradient bg(Colour(0xff4a4858), 0, r.getY(), Colour(0xff3a3947), 0, r.getBottom(), false);
+    g.setGradientFill(bg); g.fillRoundedRectangle(r, 6.0f);
+    g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(r.reduced(0.5f), 6.0f, 1.0f);
+    for (float x : { r.getX() + 18.0f, r.getRight() - 18.0f }) {
+        juce::ColourGradient sc(Colour(0xffd8d8dc), x - 4, r.getCentreY() - 4, Colour(0xff6c6c74), x + 4, r.getCentreY() + 4, false);
+        g.setGradientFill(sc); g.fillEllipse(x - 6, r.getCentreY() - 6, 12, 12);
+        g.setColour(Colour(0xff2a2a30)); g.drawLine(x - 4, r.getCentreY() - 1, x + 4, r.getCentreY() + 1, 1.4f);
+    }
+    auto &F = Fonts::get();
+    g.setFont(F.heading(34.0f));
+    g.setColour(Colour(0x55000000)); g.drawText("CHIMERA", r.translated(0, 1.2f).withTrimmedBottom(26), juce::Justification::centred);
+    g.setColour(Colour(0xffe9e8f0)); g.drawText("CHIMERA", r.withTrimmedBottom(26), juce::Justification::centred);
+    g.setFont(F.label(11.0f)); g.setColour(Colour(0xffc8c7d2));
+    g.drawText("THE MONSTER MODE  -  CLICK TO OPEN", r.withTrimmedTop(70), juce::Justification::centred);
+    bool awake = panel.proc.value(P_CHIMERA) > 0.5f;
+    auto led = juce::Rectangle<float>(r.getCentreX() - 130.0f, r.getCentreY() - 18.0f, 10.0f, 10.0f);
+    if (awake) { g.setColour(Colour(0x552ef0ff)); g.fillEllipse(led.expanded(6.0f)); }
+    g.setColour(awake ? Colour(0xff2ef0ff) : Colour(0xff23252b)); g.fillEllipse(led);
+    g.setFont(F.label(10.0f)); g.setColour(Colour(0xffc8c7d2));
+    g.drawText(awake ? "AWAKE" : "ASLEEP", led.withWidth(60).translated(-70.0f, -1.0f).withHeight(12.0f), juce::Justification::centredRight);
+}
+
+/* the edit block: which layer the one panel edits - UPPER, LOWER, or BOTH at once; the panel's caps take its colour */
+void Panel::buildEdit()
+{
+    auto mk = [this](const char *name, float y, std::function<void()> fn, std::function<float()> led) {
+        auto *b = button(true, name, 0, 0, std::move(fn), 34, 44);
+        b->setBounds(40, (int)y, 64, 70);
+        b->led1 = std::move(led);
+        rawText(150, y + 24.0f, name, 15.0f, 0, 0);
+        return b;
+    };
+    mk("UPPER", 160, [this] { editBoth = false; proc.setValue(P_LAYER, 0); touched(P_LAYER); retone(); },
+       [this] { return !editBoth && sel() == 0 ? 1.0f : 0.0f; });
+    mk("LOWER", 250, [this] { editBoth = false; proc.setValue(P_LAYER, 1); touched(P_LAYER); retone(); },
+       [this] { return !editBoth && sel() == 1 ? 1.0f : 0.0f; });
+    mk("BOTH", 340, [this] { editBoth = true; message("EDITING BOTH LAYERS"); retone(); }, [this] { return editBoth ? 1.0f : 0.0f; });
+    rawText(150, 444, "the knobs edit this layer", 8.0f, 0, 0);
+    rawText(150, 460, "(their colour shows which)", 8.0f, 0, 0);
+    retone();
+}
+
+void Panel::retone()
+{
+    shownLayer = sel();
+    const Tone t = editBoth ? sg_art::WHITE : (shownLayer ? sg_art::CYAN : sg_art::WHITE);
+    for (auto &o : owned) {
+        auto *c = dynamic_cast<Control *>(o.get());
+        if (!c || !c->mirror || sg_param_layer(c->index()) < 0) continue;
+        if (auto *k = dynamic_cast<Knob *>(c)) { if (k->tone != sg_art::DARK) k->tone = t; }
+        else if (auto *f = dynamic_cast<Fader *>(c)) { if (f->tone != sg_art::DARK) f->tone = t; }
+        c->repaint();
+    }
+    repaint();
 }
 
 /* ------------------------------------------------------------------------------- CHIMERA --- */
@@ -1647,7 +1736,8 @@ void Panel::paintOverChildren(juce::Graphics &g)
 {
     {   /* CHIMERA: asleep, its sections dimmed; awake, a cyan glow round its button and along the strip */
         const bool awake = proc.value(P_CHIMERA) > 0.5f;
-        if (!awake) {
+        if (lid && lid->isVisible()) {}
+        else if (!awake) {
             g.setColour(Colour(0xff0c0d10).withAlpha(0.42f));
             g.fillRoundedRectangle(juce::Rectangle<float>(526.0f, 946.0f + CHIM_Y - 942.0f, 1284.0f, 124.0f), 6.0f);
         } else {
@@ -1750,40 +1840,26 @@ void Panel::paintFace(juce::Graphics &g, float density)
     const float px = 1.0f / juce::jmax(0.5f, density);   /* (one screen pixel, in panel units) */
     /* the white powder-coated steel: its colour, the coat thicker and thinner, the slate print on it, the coat's
        fine orange-peel over all of it (the print is under the clear top of the coat), the lamp's fall-off */
-    g.setGradientFill(juce::ColourGradient(Colour(0xff2d3035), 0, 0, Colour(0xff222428), 0, (float)H, false));   /* (graphite: satin anodised aluminium) */
+    g.setColour(Colour(0xffe9e7e1));
     g.fillRect(face);
-    for (int t = 0; t < 2; t++) {   /* the twins' bays a shade deeper */
-        g.setColour(Colour(0xff1d1f23).withAlpha(0.55f));
-        g.fillRoundedRectangle(juce::Rectangle<float>(TWIN_X[t] - 6.0f, TWIN_Y - 4.0f, 960.0f, TWIN_LINE * 3.0f + 4.0f), 7.0f);
-    }
+    sg_art::coatPatches(g, face);
     juce::uint32 sd = 3;
     for (auto &s : slates) sg_art::slateField(g, s, sd++);
     for (auto &b : boxes) if (b.slate) sg_art::slateField(g, b.r, sd++);
     sg_art::coatFace(g, face, density);
     sg_art::lampFalloff(g, face);
-    /* the twins: each in its own recessed bay, its plaque at the top left; CHIMERA's bay between them and the rest */
-    for (int t = 0; t < 2; t++) {
-        auto bay = juce::Rectangle<float>(TWIN_X[t] - 6.0f, TWIN_Y - 4.0f, 960.0f, TWIN_LINE * 3.0f + 4.0f);
-        g.setColour(Colour(0xff000000).withAlpha(0.22f)); g.drawRoundedRectangle(bay.translated(0.6f, 0.6f), 7.0f, 1.4f);
-        g.setColour(Colour(0xffffffff).withAlpha(0.07f)); g.drawRoundedRectangle(bay.translated(-0.4f, -0.4f), 7.0f, 1.0f);
-        auto pl = juce::Rectangle<float>(TWIN_X[t] + 8.0f, TWIN_Y + 24.0f, 150.0f, 160.0f);
-        g.setColour(Colour(0xff15171a)); g.fillRoundedRectangle(pl, 5.0f);
-        g.setColour(Colour(0xffffffff).withAlpha(0.06f)); g.drawRoundedRectangle(pl.reduced(0.5f), 5.0f, 1.0f);
-        g.setColour(t ? Colour(0xff12b8cf) : C_WHITE.withAlpha(0.85f));
-        g.fillRoundedRectangle(pl.getX() + 14.0f, pl.getY() + 18.0f, 4.0f, 124.0f, 2.0f);
-        print(g, t ? "LOWER" : "UPPER", { pl.getX() + 28.0f, pl.getY() + 22.0f, 116.0f, 30.0f }, 21.0f, juce::Justification::centredLeft,
-              t ? Colour(0xff2fd2e6) : C_WHITE, true);
-        print(g, t ? "TWIN  B" : "TWIN  A", { pl.getX() + 28.0f, pl.getY() + 54.0f, 116.0f, 16.0f }, 9.5f, juce::Justification::centredLeft, C_DIM, true);
-        print(g, "10 VOICES", { pl.getX() + 28.0f, pl.getY() + 104.0f, 116.0f, 14.0f }, 8.5f, juce::Justification::centredLeft, C_DIM, true);
-        print(g, "BINAURAL", { pl.getX() + 28.0f, pl.getY() + 120.0f, 116.0f, 14.0f }, 8.5f, juce::Justification::centredLeft, C_DIM, true);
+    /* the edit block at the left: the layer the panel edits */
+    {
+        auto bl = juce::Rectangle<float>(18.0f, 122.0f, 262.0f, 364.0f);
+        g.setColour(Colour(0xff000000).withAlpha(0.10f)); g.drawRoundedRectangle(bl.translated(0.6f, 0.8f), 6.0f, 1.2f);
+        g.setColour(C_INK.withAlpha(0.55f)); g.drawRoundedRectangle(bl, 6.0f, 1.1f);
     }
     {
         auto line = [&](float y) {
-            g.setColour(Colour(0xff000000).withAlpha(0.3f)); g.fillRect(18.0f, y, 1924.0f, 1.0f);
-            g.setColour(Colour(0xffffffff).withAlpha(0.07f)); g.fillRect(18.0f, y + 1.0f, 1924.0f, 1.0f);
+            g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, y, 1924.0f, 1.0f);
+            g.setColour(Colour(0xffffffff).withAlpha(0.5f)); g.fillRect(18.0f, y + 1.0f, 1924.0f, 1.0f);
         };
-        line(108.0f);
-        line(852.0f);
+        line(108.0f); line(500.0f); line(936.0f);
     }
     /* the strip's frames */
     for (auto &b : boxes) {
@@ -1799,8 +1875,8 @@ void Panel::paintFace(juce::Graphics &g, float density)
         print(g, h.title, { cx - tw * 0.5f, h.y - 8.0f, tw, 16.0f }, 11.0f, juce::Justification::centred, h.white ? C_WHITE : C_INK, true);
     }
     /* the oscillators' and envelopes' numbers */
-    for (int m = 0; m < 2; m++) {
-        float y0 = m ? 233.0f : 58.0f;
+    for (int m = 0; m < 1; m++) {
+        float y0 = 58.0f;
         for (auto x : { 1074.0f, 1182.0f, 2056.0f, 2280.0f }) {
             auto q = RL(M(x, y0));
             juce::Rectangle<float> nb(q.x, q.y, 14, 14);
@@ -1908,7 +1984,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
         ga.addLineOfText(nf, "SUPER GEMEIN", 1300.0f, 62.0f);
         juce::Path np; ga.createPath(np);
         g.setColour(C_INK); g.fillPath(np);
-        print(g, "TWO TWINS  -  TWENTY VOICES  -  ONE CHIMERA", { 1300, 70, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
+        print(g, "TWO LAYERS  -  TWENTY VOICES  -  ONE CHIMERA", { 1300, 70, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
         print(g, "a binaural hybrid polysynth by swtdr34mz", { 1300, 86, 520, 16 }, 10.0f, juce::Justification::centredLeft, C_INK, true);
         g.setColour(C_INK); g.fillRect(1280.0f, 18.0f, 1.6f, 82.0f);
         if (tag.isValid()) {
@@ -2010,6 +2086,8 @@ void Panel::timerCallback()
 {
     blinkPhase++;
     int m = sel();
+    if (m != shownLayer) retone();
+    if (lid && lid->isVisible() && (blinkPhase % 8) == 0) lid->repaint();
     if (gridMode() == SEQ || proc.seqRecStep[m].load() >= 0) seqCache = proc.seqShown(m);
     if (splitLearn) {
         int n = lastOn.exchange(-1);

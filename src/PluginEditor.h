@@ -138,6 +138,17 @@ public:
 };
 
 /* the window at the top left: the performance, what was touched last; a click (or right-click) lists every one */
+/* CHIMERA's lid: closed, the strip is out of the way (its LED says whether CHIMERA is awake); a click opens it */
+class ChimeraLid : public juce::Component
+{
+public:
+    explicit ChimeraLid(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &) override;
+    void mouseDown(const juce::MouseEvent &) override;
+private:
+    Panel &panel;
+};
+
 class Display : public juce::Component
 {
 public:
@@ -242,7 +253,7 @@ public:
     int lastTouched = -1;
     juce::String lastMessage;
     juce::uint32 touchedAt = 0, blinkPhase = 0;
-    static constexpr int W = 1960, H = 1306;
+    static constexpr int W = 1960, H = 1080;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections() const;
     juce::Colour red{ 0xff12b8cf }, ink{ 0xff35373b };
@@ -269,7 +280,15 @@ private:
     juce::Point<float> RL(juce::Point<float> p) const;
     juce::Rectangle<float> RLR(juce::Rectangle<float> r) const;
     void relocate();
-    static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 716.0f;
+    void buildEdit();
+    void setChimeraOpen(bool open);
+    std::unique_ptr<ChimeraLid> lid;
+    std::unique_ptr<juce::Component> lidClose;
+    friend class ChimeraLid;
+    void retone();
+    bool editBoth = false;
+    int shownLayer = -1;
+    static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 942.0f;
 public:
     /* every printed label's box (for the overlap check) and every control's */
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> printBoxes() const;
