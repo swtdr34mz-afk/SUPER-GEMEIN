@@ -271,7 +271,6 @@ private:
     void relocate();
     void buildEdit();
 
-    void retone();
     bool editBoth = false;
     struct Tile { juce::Rectangle<float> r; juce::String title; };
     std::vector<Tile> tiles;
@@ -279,6 +278,7 @@ private:
     int shownLayer = -1;
     static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 942.0f;
 public:
+    void retone();   /* (the caps take the edited layer's colour) */
     /* every printed label's box (for the overlap check) and every control's */
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> printBoxes() const;
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> controlBoxes() const;
