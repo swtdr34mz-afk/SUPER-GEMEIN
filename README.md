@@ -26,11 +26,11 @@ VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 for Linux.
 
 ## Bedienung
 
-**Die Zwillings-Konsole (ab 0.3.0):** Die beiden Schichten stehen als Zwillinge nebeneinander – **UPPER links,
-LOWER rechts** (cyan), jeder in seinem eigenen Feld mit Namensschild und seinen Sektionen in drei Zeilen (LFO 1 und DDS
-MODULATOR; OSCILLATORS, MIXER und ENVELOPES; VCF, VCA und DLY). In der Mitte liegt **CHIMERA**, darunter alles, was beide
-teilen: HOLD, KEYBOARD, LAYER, VOICE ASSIGN, Arpeggiator, MOD ASSIGN, LFO 2, Portamento und Bender, Delay, Licht und das
-Ribbon. Fenster, Lautstärke, Tempo und CHORUS sind oben. Die Fenstergröße (an der Ecke ziehen) merkt sich der Synth.
+**Ein Bedienfeld (ab 0.4.0):** Wie am Original gibt es nur einen Satz Regler. Im Feld **EDIT** wählst du, welche
+Schicht sie bearbeiten: **UPPER**, **LOWER** oder **BOTH** (beide zugleich). Die Kappen zeigen es an: weiß für UPPER,
+cyan für LOWER. Die Sektionen liegen gerahmt in vier Reihen in Signalrichtung: LFO 1, DDS MODULATOR, OSCILLATORS,
+MIXER, VCF; EDIT, VCA, ENVELOPES, DLY, DELAY, LIGHT; HOLD, KEYBOARD, VOICE ASSIGN, Arpeggiator/Sequencer, MOD ASSIGN;
+LFO 2 mit DEST, PERFORMANCE (Portamento, Bender, Ribbon) und CHIMERA. Die Fenstergröße merkt sich der Synth.
 **GRAPHICS HQ / SQ** (oben neben DETUNE): HQ zeichnet jedes Bauteil einzeln und am feinsten, SQ ist leichter für
 langsamere Rechner. Die Wahl wird gemerkt.
 **LIGHT** (rechts unten): **SCENE** wechselt zwischen STUDIO, DAYLIGHT, EVENING, STAGE und NIGHT. Im Feld **LAMP** die

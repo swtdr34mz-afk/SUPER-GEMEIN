@@ -5,6 +5,14 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 
+## 0.4.0
+- A new face, closer to how the hardware is played: one panel instead of two.
+- EDIT: UPPER, LOWER or BOTH chooses which layer the knobs edit; the caps turn white for UPPER and cyan for LOWER.
+- The sections sit in framed tiles, row by row in the order of the signal: LFO 1, DDS modulator, oscillators, mixer, VCF; VCA, envelopes, delay send, DELAY, LIGHT; the playing sections; LFO 2, PERFORMANCE and CHIMERA.
+- A light panel again, and a clear display.
+- Smaller overall (1960 x 996), so everything shows larger in the window.
+- The sound, the presets and the automation stay exactly as they were.
+
 ## 0.3.0
 - A new face: the twin console. Graphite satin anodised aluminium instead of the white panel.
 - The two layers now sit side by side as twins, UPPER on the left and LOWER on the right, each in its own bay with its own section names.
