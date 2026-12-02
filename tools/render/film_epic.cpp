@@ -48,7 +48,10 @@ int main(int argc, char **argv)
     proc.setValue(P_TEMPO, (float)((BPM - 30.0) / 270.0));
     proc.setValue(U(MP_V_BIN), 1.0f);
     proc.setValue(U(MP_L2_DDS), 0.025f);          /* (a breath of vibrato, not a wobble) */
-    proc.setValue(U(MP_CH2), 0.0f);
+    proc.setValue(U(MP_CH2), 1.0f);               /* (the ensemble: both choruses, wide) */
+    proc.setValue(U(MP_SUPER), (float)SU_ON);
+    proc.setValue(Lo(MP_V_BIN), 1.0f);
+    proc.setValue(Lo(MP_CH1), 1.0f);
     proc.setValue(P_LAYER, 0.0f);
     proc.setValue(P_CHIMERA, 1.0f);
     proc.setValue(P_REV, (float)RV_HALL);
@@ -66,7 +69,10 @@ int main(int argc, char **argv)
 
     /* ---- the notes: Dm9 | Bbmaj7 | F | C | Gm | Bb | Asus4-A | D (held): an original piece */
     std::vector<Note> strings, horns;
-    auto chord = [&](double at, double len, std::initializer_list<int> ns, int vel) { for (int n : ns) strings.push_back({ at, len, n, vel }); };
+    auto chord = [&](double at, double len, std::initializer_list<int> ns, int vel) {
+        for (int n : ns) strings.push_back({ at, len, n, vel });
+        int lo = *ns.begin(); strings.push_back({ at, len, lo + 7, vel });   /* (a fifth in the low middle: body) */
+    };
     auto bass = [&](double at, double len, int n, int vel) { strings.push_back({ at, len, n, vel }); };
     auto mel = [&](double at, double len, int n, int vel) { horns.push_back({ at, len, n, vel }); };
     chord(0, 3.95, { 50, 57, 64, 65 }, 64);       bass(0, 3.95, 38, 90);
@@ -78,6 +84,16 @@ int main(int argc, char **argv)
     chord(24, 1.95, { 50, 52, 57, 62, 64, 69 }, 104);
     chord(26, 1.95, { 49, 52, 57, 61, 64, 69 }, 110);
     chord(28, 8.0, { 50, 54, 57, 62, 64, 66, 69 }, 116);
+    /* the roots in the low middle (above the split): the body of the sound */
+    strings.push_back({ 0, 3.95, 50, 96 });
+    strings.push_back({ 4, 3.95, 58, 96 });
+    strings.push_back({ 8, 3.95, 53, 96 });
+    strings.push_back({ 12, 3.95, 48, 96 });
+    strings.push_back({ 16, 3.95, 55, 96 });
+    strings.push_back({ 20, 3.95, 58, 96 });
+    strings.push_back({ 24, 1.95, 57, 96 });
+    strings.push_back({ 26, 1.95, 57, 96 });
+    strings.push_back({ 28, 8.0, 50, 96 });
     /* the bass drives from the Gm on: quarter notes, then the octave on the dominant */
     for (int b = 16; b < 20; b++) bass(b, 0.9, 31, 100 + (b % 2) * 12);
     for (int b = 20; b < 24; b++) bass(b, 0.9, 34, 102 + (b % 2) * 12);
@@ -94,14 +110,15 @@ int main(int argc, char **argv)
     /* ---- the hands on the panel: the strings' filter and level open with the piece, the layer switched (the caps
             turn cyan for the bass), CHIMERA's hall grows and turns to shimmer for the D major */
     auto play = [&](double t) {
-        proc.setValue(U(MP_LPF), ramp(t, 0, 30, 0.46f, 0.82f));
-        proc.setValue(U(MP_VCA_LEVEL), t < 28 ? ramp(t, 0, 26, 0.5f, 0.72f) : ramp(t, 28, 30, 0.72f, 0.8f));
-        proc.setValue(U(MP_DETUNE), ramp(t, 4, 20, 0.44f, 0.7f));
-        proc.setValue(U(MP_L1_PHASE), swell(t, 12, 28, 0.35f, 0.75f));
+        proc.setValue(U(MP_LPF), ramp(t, 0, 30, 0.58f, 0.86f));
+        proc.setValue(U(MP_VCA_LEVEL), t < 28 ? ramp(t, 0, 26, 0.66f, 0.84f) : ramp(t, 28, 30, 0.84f, 0.9f));
+        proc.setValue(U(MP_DETUNE), ramp(t, 0, 20, 0.6f, 0.78f));
+        proc.setValue(U(MP_L1_PHASE), 0.72f + 0.12f * swell(t, 12, 28, 0.0f, 1.0f));
         proc.setValue(U(MP_RES), 0.12f + swell(t, 18, 30, 0.0f, 0.14f));
         proc.setValue(U(MP_E2_A), ramp(t, 0, 10, 0.5f, 0.46f));
         proc.setValue(Lo(MP_LPF), t < 16 ? 0.5f : ramp(t, 16, 28, 0.5f, 0.68f));
-        proc.setValue(Lo(MP_VCA_LEVEL), ramp(t, 14, 28, 0.78f, 0.92f));
+        proc.setValue(Lo(MP_VCA_LEVEL), ramp(t, 14, 28, 0.5f, 0.6f));
+        proc.setValue(Lo(MP_L1_PHASE), 0.6f);
         proc.setValue(P_LAYER, (t >= 10.5 && t < 13.5) || (t >= 16 && t < 22) ? 1.0f : 0.0f);
         proc.setValue(P_REVMIX, t < 24 ? ramp(t, 0, 24, 0.16f, 0.24f) : ramp(t, 24, 30, 0.24f, 0.36f));
         proc.setValue(P_REV, t >= 28 ? (float)RV_SHIMMER : (float)RV_HALL);

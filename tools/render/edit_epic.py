@@ -39,21 +39,20 @@ def S(*rects): return dict(kind="split", rects=rects)
 def M(r0, r1): return dict(kind="move", r0=r0, r1=r1)
 def P(r, side, d0, d1): return dict(kind="persp", r=r, side=side, d0=d0, d1=d1)
 SHOTS = [
-    (0, 6, M((0, 0, 1960), (170, 70, 1620))),
+    (0, 6, M((60, 40, 1760), (200, 90, 1560))),
     (6, 10, P((40, 100, 1900), 1, 0.0, 1.0)),
     (10, 14, M((0, 300, 1040), (110, 300, 1020))),
     (14, 18, M((560, 100, 1000), (700, 110, 960))),
     (18, 22, M((1000, 96, 960), (960, 150, 920))),
     (22, 26, M((820, 560, 1140), (900, 600, 1050))),
     (26, 30, P((0, 260, 1960), -1, 0.0, 1.0)),
-    (30, 32.5, M((180, 70, 1600), (0, 0, 1960))),
+    (30, 32.5, M((200, 90, 1560), (60, 40, 1760))),
     (32.5, 36, dict(kind="end")),
 ]
 
 for _s in SHOTS: _s[2]["_b"] = (_s[0], _s[1])
 
 TEXTS = [
-    (0.6, 5.6, "SUPER GEMEIN", "two souls  ·  one instrument"),
     (6.6, 9.6, "one panel", "the knobs edit the layer you choose"),
     (10.6, 13.6, "upper  ·  lower  ·  both", "white caps above, cyan below"),
     (14.6, 17.6, "binaural", "every voice a true stereo pair"),
@@ -333,6 +332,16 @@ def master(src, dst):
         b = np.convolve(b, np.ones(6) / 6, mode="same")
         e = min(len(x), n0 + L2) - n0
         if e > 0: x[n0:n0 + e] += (b[:e] * g * 0.32)[:, None]
+    # the tone, after the reference: the sub a little lower, the low middle (150-450 Hz) fuller, a touch of air,
+    # and the sides wider above 150 Hz (the bass stays in the middle)
+    def band(sig, lo, hi):
+        F = np.fft.rfft(sig, axis=0); fr = np.fft.rfftfreq(len(sig), 1 / sr)
+        F[(fr < lo) | (fr >= hi)] = 0
+        return np.fft.irfft(F, len(sig), axis=0)
+    x = x + band(x, 20, 70) * (10 ** (-3 / 20) - 1) + band(x, 150, 450) * (10 ** (2.5 / 20) - 1) + band(x, 6000, 16000) * (10 ** (2 / 20) - 1)
+    mid = (x[:, 0] + x[:, 1]) / 2; side = (x[:, 0] - x[:, 1]) / 2
+    side = side - band(side[:, None], 20, 20000)[:, 0] * 0.3   # (the hall is wide already: the sides a little back)
+    x = np.stack([mid + side, mid - side], 1)
     # a gentle glue: the level ridden slowly towards its own average (2:1 above it)
     env = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(int(sr * 0.08)) / int(sr * 0.08), mode="same")) + 1e-9
     ref = np.median(env[env > 1e-4]) * 1.4
