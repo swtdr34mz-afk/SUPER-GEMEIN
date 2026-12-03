@@ -336,6 +336,7 @@ typedef struct {
     int alatch_fresh, arunning, aidx, agate;
     long astep;
     double appq0;
+    double astop_q; int astop_valid;     /* when the last key let go: a chord pressed again within a step goes on rolling */
     int asound[NHELD * 4], nasound;
     /* the sequencer */
     sg_seq_t seq;
@@ -765,7 +766,14 @@ static void layer_key_on(sg_t *u, int m, int note, float vel)
         if (seq_mode(u, m)) L->stransp = note - 60;            /* (the sequence transposed from middle C) */
         for (int i = 0; i < L->nan; i++) if (L->an[i] == note) return;
         if (L->nan < NHELD) { L->an[L->nan] = note; L->avel[L->nan] = vel; L->nan++; }
-        if (!L->arunning) { L->arunning = 1; L->appq0 = u->ppq; L->astep = -1; L->aidx = -1; L->sidx = -1; L->sprev_slide = 0; }
+        if (!L->arunning) {
+            /* keys let go and pressed again within a step (a DAW ending one part and starting the next, a loop, an
+               all-notes-off): the arpeggio goes on where it was instead of starting over */
+            double divq = CDIV[(int)u->p[PP(m, MP_A_DIV)]];
+            int resume = L->astop_valid && u->ppq - L->astop_q >= -1e-9 && u->ppq - L->astop_q < divq;
+            L->arunning = 1; L->astop_valid = 0;
+            if (!resume) { L->appq0 = u->ppq; L->astep = -1; L->aidx = -1; L->sidx = -1; L->sprev_slide = 0; }
+        }
         return;
     }
     /* HOLD with the arpeggiator off: a new chord (no key of this layer down) ends the held one */
@@ -792,7 +800,7 @@ static void layer_key_off(sg_t *u, int m, int note)
     if (arp_on(u, m)) {
         if (hold) { if (layer_keys_down(u, m) == 0) L->alatch_fresh = 1; return; }
         for (int i = 0; i < L->nan; i++) if (L->an[i] == note) { memmove(&L->an[i], &L->an[i + 1], sizeof(int) * (size_t)(L->nan - i - 1)); memmove(&L->avel[i], &L->avel[i + 1], sizeof(float) * (size_t)(L->nan - i - 1)); L->nan--; break; }
-        if (L->nan == 0) { arp_release_sounding(u, m); L->arunning = 0; }
+        if (L->nan == 0) { arp_release_sounding(u, m); L->arunning = 0; L->astop_q = u->ppq; L->astop_valid = 1; }
         return;
     }
     if (hold) { L->hold[note & 127] = 1; return; }
@@ -807,7 +815,7 @@ static void arp_tick(sg_t *u, int m, float bpm)
     (void)bpm;
     if (!arp_on(u, m)) {
         if (L->nasound) arp_release_sounding(u, m);
-        L->nan = 0; L->arunning = 0;
+        L->nan = 0; L->arunning = 0; L->astop_valid = 0;
         if (p[MP_HOLD] < 0.5f) for (int k = 0; k < 128; k++) if (L->hold[k]) { L->hold[k] = 0; voices_off(u, m, k); }
         return;
     }
@@ -820,6 +828,7 @@ static void arp_tick(sg_t *u, int m, float bpm)
     long step = (long)base * 2 + (pos >= second ? 1 : 0);
     double in_step = pos >= second ? pos - second : pos, len = pos >= second ? pair - second : second;
     int sq = seq_mode(u, m);
+    if (step == L->astep - 1) step = L->astep;      /* (the host's position a hair behind the last block's: no step) */
     if (step != L->astep) {
         L->astep = step;
         if (sq) {
@@ -916,6 +925,7 @@ void sg_all_off(sg_t *u)
     memset(u->route, 0, sizeof u->route);
     for (int m = 0; m < 2; m++) {
         layer_t *L = &u->layer[m];
+        if (L->arunning) { L->astop_q = u->ppq; L->astop_valid = 1; }
         L->nheld = L->nan = L->nasound = 0;
         L->arunning = 0; L->agate = 0; L->rec_n = 0;
         memset(L->hold, 0, sizeof L->hold);
