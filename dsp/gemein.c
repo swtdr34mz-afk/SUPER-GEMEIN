@@ -336,6 +336,7 @@ typedef struct {
     int alatch_fresh, arunning, aidx, agate;
     long astep;
     double appq0;
+    double astop_q; int astop_valid;     /* when the last key let go: a chord pressed again within a step goes on rolling */
     int asound[NHELD * 4], nasound;
     /* the sequencer */
     sg_seq_t seq;
@@ -364,6 +365,7 @@ struct sg {
     float smooth;
     layer_t layer[2];
     route_t route[128];
+    int keyn[128];                       /* how often a key is down: a DAW may start a note again before ending it */
     int sus, sustained[128];
     float bendv, mw, at, cc74, expr, pat[128];
     int rib_on;
@@ -479,6 +481,7 @@ void sg_set_rate(sg_t *u, float sr)
         fx_alloc(L, sr);
     }
     memset(u->route, 0, sizeof u->route);
+    memset(u->keyn, 0, sizeof u->keyn);
     memset(u->sustained, 0, sizeof u->sustained);
     u->smooth = 1.0f - expf(-1.0f / (0.012f * sr));
     /* CHIMERA's reverb: eight lines up to 170 ms, the shimmer's 100 ms */
@@ -765,7 +768,14 @@ static void layer_key_on(sg_t *u, int m, int note, float vel)
         if (seq_mode(u, m)) L->stransp = note - 60;            /* (the sequence transposed from middle C) */
         for (int i = 0; i < L->nan; i++) if (L->an[i] == note) return;
         if (L->nan < NHELD) { L->an[L->nan] = note; L->avel[L->nan] = vel; L->nan++; }
-        if (!L->arunning) { L->arunning = 1; L->appq0 = u->ppq; L->astep = -1; L->aidx = -1; L->sidx = -1; L->sprev_slide = 0; }
+        if (!L->arunning) {
+            /* keys let go and pressed again within a step (a DAW ending one part and starting the next, a loop, an
+               all-notes-off): the arpeggio goes on where it was instead of starting over */
+            double divq = CDIV[(int)u->p[PP(m, MP_A_DIV)]];
+            int resume = L->astop_valid && u->ppq - L->astop_q >= -1e-9 && u->ppq - L->astop_q < divq;
+            L->arunning = 1; L->astop_valid = 0;
+            if (!resume) { L->appq0 = u->ppq; L->astep = -1; L->aidx = -1; L->sidx = -1; L->sprev_slide = 0; }
+        }
         return;
     }
     /* HOLD with the arpeggiator off: a new chord (no key of this layer down) ends the held one */
@@ -792,7 +802,7 @@ static void layer_key_off(sg_t *u, int m, int note)
     if (arp_on(u, m)) {
         if (hold) { if (layer_keys_down(u, m) == 0) L->alatch_fresh = 1; return; }
         for (int i = 0; i < L->nan; i++) if (L->an[i] == note) { memmove(&L->an[i], &L->an[i + 1], sizeof(int) * (size_t)(L->nan - i - 1)); memmove(&L->avel[i], &L->avel[i + 1], sizeof(float) * (size_t)(L->nan - i - 1)); L->nan--; break; }
-        if (L->nan == 0) { arp_release_sounding(u, m); L->arunning = 0; }
+        if (L->nan == 0) { arp_release_sounding(u, m); L->arunning = 0; L->astop_q = u->ppq; L->astop_valid = 1; }
         return;
     }
     if (hold) { L->hold[note & 127] = 1; return; }
@@ -807,7 +817,7 @@ static void arp_tick(sg_t *u, int m, float bpm)
     (void)bpm;
     if (!arp_on(u, m)) {
         if (L->nasound) arp_release_sounding(u, m);
-        L->nan = 0; L->arunning = 0;
+        L->nan = 0; L->arunning = 0; L->astop_valid = 0;
         if (p[MP_HOLD] < 0.5f) for (int k = 0; k < 128; k++) if (L->hold[k]) { L->hold[k] = 0; voices_off(u, m, k); }
         return;
     }
@@ -820,6 +830,7 @@ static void arp_tick(sg_t *u, int m, float bpm)
     long step = (long)base * 2 + (pos >= second ? 1 : 0);
     double in_step = pos >= second ? pos - second : pos, len = pos >= second ? pair - second : second;
     int sq = seq_mode(u, m);
+    if (step == L->astep - 1) step = L->astep;      /* (the host's position a hair behind the last block's: no step) */
     if (step != L->astep) {
         L->astep = step;
         if (sq) {
@@ -879,7 +890,14 @@ void sg_note_on(sg_t *u, int note, float vel)
 {
     if (note < 0 || note > 127) return;
     if (vel <= 0.0f) { sg_note_off(u, note); return; }
-    if (u->route[note].mask) { u->sustained[note] = 0; sg_note_off(u, note); }
+    if (u->route[note].mask) {
+        /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old
+           note-off): the key counts twice, and the old note-off later does not cut the new note */
+        u->keyn[note]++;
+        u->sustained[note] = 0;
+        return;
+    }
+    u->keyn[note] = 1;
     u->sustained[note] = 0;
     u->pat[note] = 0.0f;
     int km = keymode(u);
@@ -894,12 +912,14 @@ static void release_key(sg_t *u, int note)
     route_t r = u->route[note];
     if (!r.mask) return;
     u->route[note].mask = 0;
+    u->keyn[note] = 0;
     if (r.mask & 1) layer_key_off(u, 0, r.note);
     if (r.mask & 2) layer_key_off(u, 1, r.note);
 }
 void sg_note_off(sg_t *u, int note)
 {
     if (note < 0 || note > 127 || !u->route[note].mask) return;
+    if (u->keyn[note] > 1) { u->keyn[note]--; return; }
     if (u->sustained[note]) return;
     if (u->sus) { u->sustained[note] = 1; return; }
     release_key(u, note);
@@ -914,8 +934,10 @@ void sg_all_off(sg_t *u)
     u->sus = 0;
     memset(u->sustained, 0, sizeof u->sustained);
     memset(u->route, 0, sizeof u->route);
+    memset(u->keyn, 0, sizeof u->keyn);
     for (int m = 0; m < 2; m++) {
         layer_t *L = &u->layer[m];
+        if (L->arunning) { L->astop_q = u->ppq; L->astop_valid = 1; }
         L->nheld = L->nan = L->nasound = 0;
         L->arunning = 0; L->agate = 0; L->rec_n = 0;
         memset(L->hold, 0, sizeof L->hold);
