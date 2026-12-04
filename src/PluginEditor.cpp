@@ -2048,6 +2048,7 @@ std::vector<szoom::Section> Panel::zoomSections() const
 
 void Panel::timerCallback()
 {
+    if (int p = watch.poll(proc); p >= 0 && p < SG_NPARAM) { lastTouched = p; lastMessage = {}; touchedAt = juce::Time::getMillisecondCounter(); display.repaint(); }
     blinkPhase++;
     int m = sel();
     if (m != shownLayer) retone();

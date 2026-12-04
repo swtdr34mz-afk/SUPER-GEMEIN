@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 
+## Unreleased
+- The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
+
 ## 0.4.1
 - Arpeggiator: the pattern keeps rolling when a DAW ends one part and starts the next, loops, or sends all-notes-off - it no longer jumps back to the first note now and then.
 - Arpeggiator: chord changes written in the DAW keep every note - a note shared by both chords (its new start arriving before the old end) no longer drops out of the arpeggio.

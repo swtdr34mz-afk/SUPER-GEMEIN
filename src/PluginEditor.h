@@ -10,6 +10,7 @@
 #include <atomic>
 #include <thread>
 #include "PluginProcessor.h"
+#include "SwtdHelp.h"
 #include "SectionZoom.h"
 #include "Art.h"
 
@@ -216,6 +217,7 @@ public:
     void paint(juce::Graphics &) override;
     void paintOverChildren(juce::Graphics &) override;  /* (the light's colour, the room, the corners, the LEDs' glow) */
     void touched(int index);
+    swtd::ParamWatch watch;  /* (controller and automation moves show in the display too) */
     /* the light: set (render: direction or hardness changed, the panel drawn again), remembered; while the lamp is
        dragged its place previewed */
     void applyLight(const sg_art::Light &l, bool render);
