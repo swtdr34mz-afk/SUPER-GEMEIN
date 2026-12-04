@@ -365,6 +365,7 @@ struct sg {
     float smooth;
     layer_t layer[2];
     route_t route[128];
+    int keyn[128];                       /* how often a key is down: a DAW may start a note again before ending it */
     int sus, sustained[128];
     float bendv, mw, at, cc74, expr, pat[128];
     int rib_on;
@@ -480,6 +481,7 @@ void sg_set_rate(sg_t *u, float sr)
         fx_alloc(L, sr);
     }
     memset(u->route, 0, sizeof u->route);
+    memset(u->keyn, 0, sizeof u->keyn);
     memset(u->sustained, 0, sizeof u->sustained);
     u->smooth = 1.0f - expf(-1.0f / (0.012f * sr));
     /* CHIMERA's reverb: eight lines up to 170 ms, the shimmer's 100 ms */
@@ -888,7 +890,14 @@ void sg_note_on(sg_t *u, int note, float vel)
 {
     if (note < 0 || note > 127) return;
     if (vel <= 0.0f) { sg_note_off(u, note); return; }
-    if (u->route[note].mask) { u->sustained[note] = 0; sg_note_off(u, note); }
+    if (u->route[note].mask) {
+        /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old
+           note-off): the key counts twice, and the old note-off later does not cut the new note */
+        u->keyn[note]++;
+        u->sustained[note] = 0;
+        return;
+    }
+    u->keyn[note] = 1;
     u->sustained[note] = 0;
     u->pat[note] = 0.0f;
     int km = keymode(u);
@@ -903,12 +912,14 @@ static void release_key(sg_t *u, int note)
     route_t r = u->route[note];
     if (!r.mask) return;
     u->route[note].mask = 0;
+    u->keyn[note] = 0;
     if (r.mask & 1) layer_key_off(u, 0, r.note);
     if (r.mask & 2) layer_key_off(u, 1, r.note);
 }
 void sg_note_off(sg_t *u, int note)
 {
     if (note < 0 || note > 127 || !u->route[note].mask) return;
+    if (u->keyn[note] > 1) { u->keyn[note]--; return; }
     if (u->sustained[note]) return;
     if (u->sus) { u->sustained[note] = 1; return; }
     release_key(u, note);
@@ -923,6 +934,7 @@ void sg_all_off(sg_t *u)
     u->sus = 0;
     memset(u->sustained, 0, sizeof u->sustained);
     memset(u->route, 0, sizeof u->route);
+    memset(u->keyn, 0, sizeof u->keyn);
     for (int m = 0; m < 2; m++) {
         layer_t *L = &u->layer[m];
         if (L->arunning) { L->astop_q = u->ppq; L->astop_valid = 1; }
