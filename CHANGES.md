@@ -5,6 +5,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 
+## 0.4.2
+- Envelopes: long ATTACK, DECAY and RELEASE times work again - every time above roughly 70 ms was cut short by a rounding error, so the faders seemed to do nothing past the first bit of travel.
+- The HPF reaches down to its lowest settings properly (same rounding error).
+- Presets with long envelopes now sound as they were set: slower swells and longer tails.
+
 ## 0.4.1
 - Arpeggiator: the pattern keeps rolling when a DAW ends one part and starts the next, loops, or sends all-notes-off - it no longer jumps back to the first note now and then.
 - Arpeggiator: chord changes written in the DAW keep every note - a note shared by both chords (its new start arriving before the old end) no longer drops out of the arpeggio.
