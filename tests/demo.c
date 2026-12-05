@@ -244,6 +244,21 @@ int main(void)
         char what[100]; snprintf(what, sizeof what, "CHIMERA HALL: a tail after the release (%.4f against %.4f)", tail[1], tail[0]);
         check(tail[1] > 0.005 && tail[1] > tail[0] * 10.0, what);
     }
+    /* ENV 2's RELEASE all the way up: the note rings on for seconds after the key (it was cut at a few dozen ms) */
+    {
+        sg_t *u = sg_new(SR);
+        sg_param(u, PU(MP_E2_S), 1.0f); sg_param(u, PU(MP_E2_R), 1.0f);
+        static float l[SR], r[SR];
+        sg_render(u, l, r, SR / 10);
+        sg_note_on(u, 60, 0.8f);
+        sg_render(u, l, r, SR / 2);
+        sg_note_off(u, 60);
+        sg_render(u, l, r, SR);                              /* one second after the key */
+        float e = sg_env(u, 0, 1);
+        char what[100]; snprintf(what, sizeof what, "ENV 2 RELEASE at max: still %.2f a second after the key", e);
+        check(e > 0.5f, what);
+        sg_free(u);
+    }
     /* RIBBON HOLD: the bend stays when the finger lifts */
     {
         float got[2];

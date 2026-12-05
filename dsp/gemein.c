@@ -550,7 +550,14 @@ void sg_transport(sg_t *u, float bpm, double ppq, int playing)
 }
 
 /* -------------------------------------------------------------------------- envelopes --- */
-static inline float coef(float seconds, float sr) { return 1.0f - fexp2(-1.442695f / (fmaxf(seconds, 0.0002f) * sr)); }
+/* 1 - e^-y for a one-pole's step: fexp2's polynomial is off by ~3e-4 next to 1, which capped every slow time (long
+ * envelopes, low cutoffs) at a few dozen milliseconds; small steps by their series instead */
+static inline float one_minus_exp(float y)
+{
+    if (y < 0.05f) return y * (1.0f - y * (0.5f - y * (1.0f / 6.0f)));
+    return 1.0f - fexp2(-1.442695f * y);
+}
+static inline float coef(float seconds, float sr) { return one_minus_exp(1.0f / (fmaxf(seconds, 0.0002f) * sr)); }
 
 static void env_gate(env_t *e, int on, float ahold)
 {
@@ -1320,7 +1327,7 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
                       + (u->cc74 - 0.5f) * 6.0f + dyn * (v->vel - 0.65f) * 2.4f
                       + (v->note >= 0 ? (u->nslide[v->note & 127] - 0.5f) * 5.0f : 0.0f)
                       + drift * clampf(S->drift, -1.5f, 1.5f) * 0.25f + v->cvar * 0.04f + (s ? 0.012f : -0.012f) * (float)bin;
-        q->hpa[s] = 1.0f - fexp2(-9.0647f * clampf(f_hpf(p[MP_HPF]) * fexp2(md[MD_HPF] * 5.0f), 5.0f, 0.4f * u->osr) / u->osr);
+        q->hpa[s] = one_minus_exp(6.2832f * clampf(f_hpf(p[MP_HPF]) * fexp2(md[MD_HPF] * 5.0f), 5.0f, 0.4f * u->osr) / u->osr);
     }
     q->fm = p[MP_F_DDS2] * p[MP_F_DDS2] + dd[DD_FDDS2] * 0.5f;
     float res = clampf(p[MP_RES] + md[MD_RES] * 0.5f, 0, 1);

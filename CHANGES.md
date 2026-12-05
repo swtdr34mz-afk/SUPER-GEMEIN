@@ -5,8 +5,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 
-## Unreleased
+## 0.4.3
 - The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
+
+## 0.4.2
+- Envelopes: long ATTACK, DECAY and RELEASE times work again - every stage was cut off after a few dozen milliseconds, so notes stopped dead when the key came up no matter how far S and R were turned up.
+- HPF: the lowest settings now sit where they should instead of a little higher.
 
 ## 0.4.1
 - Arpeggiator: the pattern keeps rolling when a DAW ends one part and starts the next, loops, or sends all-notes-off - it no longer jumps back to the first note now and then.
