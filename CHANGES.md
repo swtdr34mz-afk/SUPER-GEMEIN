@@ -5,6 +5,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the website and the Discord post follow.
 
 
+## Unreleased
+- Fix: your own patches stay selected. After WRITE (or loading one of yours) the panel no longer jumps back to the last factory patch, and a project or DAW preset now remembers which patch was open, yours included (Cubase). (Thanks for the reports on Discord!)
+
 ## 0.4.3
 - The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
 

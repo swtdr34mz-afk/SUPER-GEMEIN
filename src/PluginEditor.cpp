@@ -404,7 +404,7 @@ void Display::paint(juce::Graphics &g)
     g.setColour(Colour(0xff000000)); g.drawRoundedRectangle(r, 4.0f, 1.0f);
     auto in = r.reduced(10.0f, 7.0f);
     const Colour c(0xffdbe9f2);
-    int prog = P.getCurrentProgram();
+    int prog = P.currentPatch();
     auto top = in.removeFromTop(24.0f);
     g.setFont(F.display(17.0f));
     g.setColour(c.withAlpha(0.55f));
@@ -545,16 +545,16 @@ void Panel::grid(int k)
     int m = sel();
     switch (gridMode()) {
     case PERF: {
-        int n = proc.getNumPrograms(), cur = proc.getCurrentProgram();
+        int n = proc.numPatches(), cur = proc.currentPatch();
         int target = k < 8 ? (cur / 8) * 8 + k : (k - 8) * 8 + cur % 8;
-        if (target < n) proc.setCurrentProgram(target);
-        else if (k >= 8 && (k - 8) * 8 < n) proc.setCurrentProgram((k - 8) * 8);
+        if (target < n) proc.loadPatch(target);
+        else if (k >= 8 && (k - 8) * 8 < n) proc.loadPatch((k - 8) * 8);
         lastTouched = -1; lastMessage = {};
         break;
     }
     case PATCH:
         if (k >= 8) { patchBank = k - 8; break; }
-        if (patchBank * 8 + k < proc.getNumPrograms()) {
+        if (patchBank * 8 + k < proc.numPatches()) {
             patchPick = patchBank * 8 + k;
             proc.loadPatch(patchPick, m);
             message(juce::String(m ? "LOWER: " : "UPPER: ") + proc.getProgramName(patchPick));
@@ -597,7 +597,7 @@ float Panel::gridLed(int k) const
     int m = sel();
     switch (gridMode()) {
     case PERF: {
-        int cur = const_cast<SgProcessor &>(proc).getCurrentProgram(), n = const_cast<SgProcessor &>(proc).getNumPrograms();
+        int cur = const_cast<SgProcessor &>(proc).currentPatch(), n = const_cast<SgProcessor &>(proc).numPatches();
         if (k < 8) return cur % 8 == k ? 1.0f : 0.0f;
         return cur / 8 == k - 8 ? 1.0f : ((k - 8) * 8 < n ? 0.12f : 0.0f);
     }
@@ -683,9 +683,9 @@ void Panel::message(const juce::String &s) { lastMessage = s; lastTouched = -1; 
 /* ------------------------------------------------------------------------------- the presets --- */
 void Panel::stepPreset(int d)
 {
-    int n = proc.getNumPrograms();
+    int n = proc.numPatches();
     if (n <= 0) return;
-    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    proc.loadPatch(((proc.currentPatch() + d) % n + n) % n);
     lastTouched = -1; lastMessage = {};
     display.repaint();
     repaint();
@@ -696,7 +696,7 @@ void Panel::stepPreset(int d)
 void Panel::presetMenu()
 {
     juce::PopupMenu m;
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     m.addSectionHeader("PERFORMANCES");
     for (int b = 0; b * 8 < SG_NPRESETS; b++) {
         juce::PopupMenu sub;
@@ -729,7 +729,7 @@ void Panel::presetMenu()
         if (r > 10100) { proc.setValue(P_QUALITY, (float)(r - 10101)); touched(P_QUALITY); return; }
         if (r == 10000) {
             auto *w = new juce::AlertWindow("SAVE", "The performance's name:", juce::MessageBoxIconType::NoIcon);
-            w->addTextEditor("name", proc.getProgramName(proc.getCurrentProgram()));
+            w->addTextEditor("name", proc.getProgramName(proc.currentPatch()));
             w->addButton("SAVE", 1, juce::KeyPress(juce::KeyPress::returnKey));
             w->addButton("CANCEL", 0, juce::KeyPress(juce::KeyPress::escapeKey));
             w->enterModalState(true, juce::ModalCallbackFunction::create([this, w](int res) {
@@ -737,7 +737,7 @@ void Panel::presetMenu()
             }), true);
             return;
         }
-        proc.setCurrentProgram(r - 1);
+        proc.loadPatch(r - 1);
         lastTouched = -1; lastMessage = {};
         display.repaint();
         repaint();
