@@ -400,6 +400,7 @@ int main(void)
        brighter of before and after, or a quarter of its loudest burst before) - a click stands out */
     {
         struct { const char *what; int p; float from, to; } evs[] = {
+            {"DRIVE", PU(MP_DRIVE), 0.0f, 1.0f}, {"CRUSH", P_CRUSH, 0.0f, 1.0f},
             {"WAVE", PU(MP_D1_WAVE), 0.0f, 1.0f},
             {"REVERB IN", P_REVMIX, 0.0f, 0.8f},
             {"REVERB OUT", P_REVMIX, 0.8f, 0.0f},
@@ -430,7 +431,8 @@ int main(void)
             for (int i = 0; i < nb; i++) for (int j = i + 1; j < nb; j++) if (bef[j] < bef[i]) { double t = bef[i]; bef[i] = bef[j]; bef[j] = t; }
             for (int i = 0; i < na; i++) for (int j = i + 1; j < na; j++) if (aft[j] < aft[i]) { double t = aft[i]; aft[i] = aft[j]; aft[j] = t; }
             double usual = (bef[nb / 2] > aft[na / 2] ? bef[nb / 2] : aft[na / 2]) + 1e-9;
-            if (bef[nb - 1] / 4 > usual) usual = bef[nb - 1] / 4;   /* (a sharp low wave has a burst every period: a click must stand out of those) */
+            if (bef[nb - 1] / 4 > usual) usual = bef[nb - 1] / 4;
+            if (aft[na - 1] / 4 > usual) usual = aft[na - 1] / 4;   /* (a driven wave's own edges, after) */   /* (a sharp low wave has a burst every period: a click must stand out of those) */
             float ratio = (float)(burst / usual);
             printf("  click %-16s %.1f x\n", evs[e].what, ratio);
             if (ratio > worst) { worst = ratio; worstWhat = evs[e].what; }
