@@ -5,9 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fix: no more hanging notes when you change the program while holding keys (e.g. to a program with the arpeggiator on, or back). Letting go of the keys now always ends the notes.
 - The release now follows each merge by itself (as in the other plugins). <!-- no-announce -->
-
-## Unreleased
 - Fix: your own patches stay selected. After WRITE (or loading one of yours) the panel no longer jumps back to the last factory patch, and a project or DAW preset now remembers which patch was open, yours included (Cubase). (Thanks for the reports on Discord!)
 
 ## 0.4.3
