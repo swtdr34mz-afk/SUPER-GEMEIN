@@ -1,9 +1,11 @@
 # SUPER GEMEIN – changes
 
-The newest first. To release a new version: raise the number in VERSION and put its notes here under
-"## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
-downloads are built into it, and the website and the Discord post follow.
+The newest first. Pull requests write their notes under "## Unreleased", one point per line, and leave VERSION
+alone: after the merge into main the release is made by itself (auto-release.yml), the downloads are built into it,
+and the website and the Discord post follow.
 
+## Unreleased
+- The release now follows each merge by itself (as in the other plugins). <!-- no-announce -->
 
 ## 0.4.3
 - The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
