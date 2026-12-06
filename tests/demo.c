@@ -331,6 +331,44 @@ int main(void)
         check(!bad, "fuzz: 200 random patches, nothing runs away");
     }
     free(l); free(r);
+    /* a patch change while keys are held: letting go ends every note (a bug SCH1T had - Phillix, Discord). Compared
+       with the same keys on the new patch alone, so a patch that rings on by design does not count */
+    {
+        static float hl[1024], hr[1024], hv[SG_NPARAM];
+        for (int k = 0; k < SG_NPRESETS; k++) {
+            int k2 = (k + 1) % SG_NPRESETS;
+            double res[2];
+            for (int pass = 0; pass < 2; pass++) {
+                sg_t *w = sg_new(SR);
+                sg_preset_values(pass ? k2 : k, hv);
+                for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, hv[i]);
+                double s2 = 0;
+                int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
+                for (int t = 0, step = 0; t < total; step++) {
+                    if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; } continue; }
+                    if (step == 1) { sg_note_on(w, 60, 0.8f); sg_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; } continue; }
+                    if (step == 2) {
+                        if (!pass) { sg_preset_values(k2, hv); for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, hv[i]); }
+                        int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; }
+                        sg_note_off(w, 60); sg_note_off(w, 64);
+                        continue;
+                    }
+                    int m = total - t > 1024 ? 1024 : total - t;
+                    sg_render(w, hl, hr, m);
+                    t += m;
+                    if (t > total - SR / 10)
+                        for (int i = 0; i < m; i++) s2 += (double)hl[i] * hl[i] + (double)hr[i] * hr[i];
+                }
+                res[pass] = sqrt(s2 / (SR / 5));
+                sg_free(w);
+            }
+            double a = res[0], b = res[1];
+            char what[160];
+            snprintf(what, sizeof what, "patch %d -> %d while keys are held: %.5f rms 12 s after the keys (%.5f without the change)", k, k2, a, b);
+            if (a > b * 2.0 + 1e-4) printf("FAIL held %s\n", what);
+            check(a <= b * 2.0 + 1e-4, what);
+        }
+    }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

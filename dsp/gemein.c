@@ -737,7 +737,12 @@ static void voices_off(sg_t *u, int m, int note)
         for (int i = 0; i < NV; i++) if (L->v[i].gate && L->v[i].note == note) voice_stop(u, m, i);
         return;
     }
-    int was_last = L->nheld > 0 && L->held[L->nheld - 1] == note;
+    int was_last = L->nheld > 0 && L->held[L->nheld - 1] == note, found = 0;
+    for (int i = 0; i < L->nheld; i++) if (L->held[i] == note) found = 1;
+    if (!found) {                           /* (a key held since before the patch went mono: its poly voice ends) */
+        for (int i = 0; i < NV; i++) if (L->v[i].gate && L->v[i].note == note) voice_stop(u, m, i);
+        return;
+    }
     for (int i = 0; i < L->nheld; i++) if (L->held[i] == note) { memmove(&L->held[i], &L->held[i + 1], sizeof(int) * (size_t)(L->nheld - i - 1)); memmove(&L->hvel[i], &L->hvel[i + 1], sizeof(float) * (size_t)(L->nheld - i - 1)); L->nheld--; break; }
     if (!was_last) return;
     if (L->nheld > 0) mono_play(u, m, L->held[L->nheld - 1], L->hvel[L->nheld - 1], vm == VM_SOLO);
@@ -930,6 +935,13 @@ void sg_note_off(sg_t *u, int note)
     if (u->sustained[note]) return;
     if (u->sus) { u->sustained[note] = 1; return; }
     release_key(u, note);
+    /* the last key up: a voice still gated ends too - one started under the patch before a patch change (poly ->
+       mono, DUAL -> SINGLE ...), which the new patch's key-up does not reach; HOLD keeps its notes */
+    for (int k = 0; k < 128; k++) if (u->route[k].mask) return;
+    for (int m = 0; m < 2; m++) {
+        if (u->p[PP(m, MP_HOLD)] > 0.5f || u->layer[m].rec_step >= 0) continue;
+        for (int i = 0; i < NV; i++) if (u->layer[m].v[i].gate) voice_stop(u, m, i);
+    }
 }
 void sg_sustain(sg_t *u, int on)
 {
