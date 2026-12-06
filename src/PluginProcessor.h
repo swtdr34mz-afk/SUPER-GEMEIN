@@ -33,9 +33,16 @@ public:
     bool supportsMPE() const override { return true; }
     double getTailLengthSeconds() const override { return 12.0; }
 
-    int getNumPrograms() override { return SG_NPRESETS + (int)userPresets.size(); }
-    int getCurrentProgram() override { return program; }
+    /* the host sees the factory patches only: its program list keeps its length when the user writes a patch
+       (a longer list than the host knows made it pull the patch back to the last factory one) */
+    int getNumPrograms() override { return SG_NPRESETS; }
+    int getCurrentProgram() override { return program < SG_NPRESETS ? program : hostProgram; }
     void setCurrentProgram(int index) override;
+    /* all patches, the user's too (the panel's list) */
+    int numPatches() const { return SG_NPRESETS + (int)userPresets.size(); }
+    int currentPatch() const { return program; }
+    juce::String patchName(int index) { return getProgramName(index); }
+    void loadPatch(int index);
     const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String &) override {}
 
@@ -88,7 +95,7 @@ private:
     float sent[SG_NPARAM];
     int mpeNote[17] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     float mpeBend[17] = {}, mpeSlide[17] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
-    int program = 0;
+    int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;
     juce::SpinLock seqLock;
     sg_seq_t shown[2];

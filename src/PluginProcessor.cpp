@@ -314,8 +314,16 @@ static bool keptOnProgramChange(int i) { return i == P_QUALITY || i == P_VOLUME 
 
 void SgProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    /* from the host: the program it already shows is no change (it echoes its own value back, after a state too) */
+    if (index < 0 || index >= SG_NPRESETS || index == getCurrentProgram()) return;
+    loadPatch(index);
+}
+
+void SgProcessor::loadPatch(int index)
+{
+    if (index < 0 || index >= numPatches()) return;
     program = index;
+    if (index < SG_NPRESETS) hostProgram = index;
     std::vector<float> v((size_t)SG_NPARAM);
     sg_seq_t s[2];
     if (index < SG_NPRESETS) { sg_preset_values(index, v.data()); for (int m = 0; m < 2; m++) sg_preset_seq(index, m, &s[m]); }
@@ -333,13 +341,13 @@ void SgProcessor::setCurrentProgram(int index)
 const juce::String SgProcessor::getProgramName(int index)
 {
     if (index >= 0 && index < SG_NPRESETS) return SG_PRESETS[index].name;
-    if (index >= SG_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - SG_NPRESETS)].name;
+    if (index >= SG_NPRESETS && index < numPatches()) return userPresets[(size_t)(index - SG_NPRESETS)].name;
     return {};
 }
 
 void SgProcessor::loadPatch(int index, int into)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    if (index < 0 || index >= numPatches()) return;
     std::vector<float> v((size_t)SG_NPARAM);
     sg_seq_t s;
     if (index < SG_NPRESETS) { sg_preset_values(index, v.data()); sg_preset_seq(index, 0, &s); }
@@ -408,6 +416,8 @@ void SgProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("hostProgram", hostProgram);
+    xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     for (int m = 0; m < 2; m++) xml->setAttribute(m ? "seqLower" : "seqUpper", seqToText(seqShown(m)));
     copyXmlToBinary(*xml, dest);
@@ -417,7 +427,14 @@ void SgProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 0));
+    program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
+    hostProgram = juce::jlimit(0, SG_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < SG_NPRESETS ? program : 0));
+    if (program < SG_NPRESETS) hostProgram = program;
+    /* a user patch: found by its name (the folder may have changed since) */
+    auto savedName = xml->getStringAttribute("patchName");
+    if (savedName.isNotEmpty() && program >= SG_NPRESETS && patchName(program) != savedName)
+        for (int i = SG_NPRESETS; i < numPatches(); i++)
+            if (patchName(i) == savedName) { program = i; break; }
     uiScale.store((float)juce::jlimit(0.35, 1.5, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     for (int m = 0; m < 2; m++)
         if (xml->hasAttribute(m ? "seqLower" : "seqUpper")) {

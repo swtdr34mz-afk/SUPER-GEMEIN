@@ -1,9 +1,13 @@
 # SUPER GEMEIN – changes
 
-The newest first. To release a new version: raise the number in VERSION and put its notes here under
-"## <the new number>", each point on one line (the notes go into the Discord post as they are). After the merge into main the release is made by itself (auto-release.yml), the
-downloads are built into it, and the website and the Discord post follow.
+The newest first. Pull requests write their notes under "## Unreleased", one point per line, and leave VERSION
+alone: after the merge into main the release is made by itself (auto-release.yml), the downloads are built into it,
+and the website and the Discord post follow.
 
+## Unreleased
+- Fix: no more hanging notes when you change the program while holding keys (e.g. to a program with the arpeggiator on, or back). Letting go of the keys now always ends the notes.
+- The release now follows each merge by itself (as in the other plugins). <!-- no-announce -->
+- Fix: your own patches stay selected. After WRITE (or loading one of yours) the panel no longer jumps back to the last factory patch, and a project or DAW preset now remembers which patch was open, yours included (Cubase). (Thanks for the reports on Discord!)
 
 ## 0.4.3
 - The display now also shows what you turn on a MIDI controller (MIDI learn) or what host automation moves: name and value, just like turning a knob with the mouse.
