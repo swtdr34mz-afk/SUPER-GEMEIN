@@ -338,5 +338,9 @@ private:
     sg_ui::Panel panel;
     szoom::Driver zoom{ *this, panel, (float)sg_ui::Panel::W, (float)sg_ui::Panel::H, panel.red, panel.red, &panel.sharp };
     bool ready = false;
+    /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */
+    static constexpr swtd::TipText kTips[] = { { "", "" } };
+    swtd::Tips tips { this, "super-gemein", kTips };
+    swtd::ValueEntry values { this, tips };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SgEditor)
 };

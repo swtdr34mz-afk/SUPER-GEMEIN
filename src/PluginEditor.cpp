@@ -2075,6 +2075,11 @@ void Panel::timerCallback()
 /* ----------------------------------------------------------------------------------- editor --- */
 SgEditor::SgEditor(SgProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
+    tips.setFinder([this](juce::Component &c, juce::Point<int>) -> swtd::Found {
+        swtd::Found f;
+        if (auto *k = dynamic_cast<sg_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        return f;
+    });
     /* the size: the project's (or, in a new instance, the last one used); read before the limits, which resize the
        editor on their own and would otherwise overwrite it with their minimum */
     const float s = juce::jlimit(0.35f, 1.5f, proc.uiScale.load());
