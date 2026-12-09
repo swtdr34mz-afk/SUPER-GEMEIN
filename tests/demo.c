@@ -443,5 +443,27 @@ int main(void)
     }
     #undef NOTE
 
+    /* VCM: off, the sound is exactly as before; on, the voices differ (and stay the same each time) */
+    {
+        const int n_ = 24000;
+        float *a = malloc(sizeof(float) * n_), *b = malloc(sizeof(float) * n_), *c = malloc(sizeof(float) * n_), *rr = malloc(sizeof(float) * n_);
+        for (int k = 0; k < 3; k++) {
+            sg_t *w = sg_new(SR);
+            
+            if (k) sg_vcm(w, 1.0f);
+            sg_note_on(w, 60, 0.8f);
+            sg_note_on(w, 64, 0.8f);
+            sg_note_on(w, 67, 0.8f);
+            float *o = k == 0 ? a : k == 1 ? b : c;
+            for (int i = 0; i < n_; i += 256) sg_render(w, o + i, rr + i, n_ - i < 256 ? n_ - i : 256);
+            sg_free(w);
+        }
+        double d_on = 0, d_again = 0;
+        for (int i = 0; i < n_; i++) { d_on += fabs((double)a[i] - b[i]); d_again += fabs((double)b[i] - c[i]); }
+        printf("  VCM: off vs on %.3f, on vs on again %.6f\n", d_on, d_again);
+        if (!(d_on > 0.5)) { printf("FAIL: VCM: turning it on changed nothing\n"); fails++; }
+        if (!(d_again < 1e-6)) { printf("FAIL: VCM: the same voice sounded different the second time\n"); fails++; }
+        free(a); free(b); free(c); free(rr);
+    }
     return fails ? 1 : 0;
 }
