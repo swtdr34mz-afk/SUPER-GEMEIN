@@ -36,6 +36,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SgProcessor::createLayout()
                 juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return sgValueText(i, v); })));
         }
     }
+    /* VCM (not part of a sound: the instrument's own voice cards, for every sound; 0 = off) */
+    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ "vcm", 1 }, "VCM", juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f,
+                                                           juce::AudioParameterFloatAttributes().withLabel("%")));
     return layout;
 }
 
@@ -278,6 +281,7 @@ void SgProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         tempo.store(bpm > 0.0f ? bpm : 30.0f + 270.0f * value(P_TEMPO));
     }
     if (panicRequest.exchange(0)) sg_all_off(engine);
+    if (auto *vcmp = apvts.getRawParameterValue("vcm")) sg_vcm(engine, vcmp->load() / 100.0f);   /* (VCM) */
     if (clearFx.exchange(0)) sg_clear_fx(engine);
     if (uiBendMoved.exchange(0)) { sg_bend(engine, uiBend.load()); sg_modwheel(engine, uiPush.load()); }
     sg_ribbon(engine, uiRibbonTouched.load(), uiRibbonPos.load());

@@ -724,8 +724,19 @@ void Panel::presetMenu()
         q.addItem(10103, "ULTRA 4X", true, qv == 2);
         m.addSubMenu("QUALITY", q);
     }
+    {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
+        juce::PopupMenu vm;
+        const float vcur = proc.apvts.getRawParameterValue("vcm")->load();
+        for (int k = 0; k <= 4; k++)
+            vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
+        m.addSubMenu("VCM (each voice its own character)", vm);
+    }
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(280), [this](int r) {
         if (r <= 0) return;
+        if (r >= 900100 && r <= 900104) {
+            if (auto *vp = proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
+            return;
+        }
         if (r > 10100) { proc.setValue(P_QUALITY, (float)(r - 10101)); touched(P_QUALITY); return; }
         if (r == 10000) {
             auto *w = new juce::AlertWindow("SAVE", "The performance's name:", juce::MessageBoxIconType::NoIcon);

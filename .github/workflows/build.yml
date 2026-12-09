@@ -153,6 +153,7 @@ jobs:
           $o = "SUPERGEMEIN-Windows"
           New-Item -ItemType Directory -Force $o | Out-Null
           Copy-Item -Recurse "$a/VST3/SUPER-GEMEIN.vst3" $o/
+          Copy-Item -Recurse "$a/CLAP/SUPER-GEMEIN.clap" $o/
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath SUPERGEMEIN-Windows.zip
 
@@ -173,8 +174,8 @@ jobs:
           a="build/SuperGemein_artefacts/Release"
           o=SUPERGEMEIN-macOS
           mkdir -p $o
-          cp -R "$a/VST3/SUPER-GEMEIN.vst3" "$a/AU/SUPER-GEMEIN.component" "$a/Standalone/SUPER-GEMEIN.app" $o/
-          for b in $o/*.vst3 $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
+          cp -R "$a/VST3/SUPER-GEMEIN.vst3" "$a/CLAP/SUPER-GEMEIN.clap" "$a/AU/SUPER-GEMEIN.component" "$a/Standalone/SUPER-GEMEIN.app" $o/
+          for b in $o/*.vst3 $o/*.clap $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
           lipo -info "$o/SUPER-GEMEIN.vst3/Contents/MacOS/SUPER-GEMEIN"
           cp README.md $o/
           ditto -c -k --sequesterRsrc --keepParent $o $o.zip
@@ -186,7 +187,7 @@ jobs:
           a="build/SuperGemein_artefacts/Release"
           o=SUPERGEMEIN-Linux
           mkdir -p $o
-          cp -R "$a/VST3/SUPER-GEMEIN.vst3" "$a/LV2/SUPER-GEMEIN.lv2" "$a/Standalone/SUPER-GEMEIN" $o/
+          cp -R "$a/VST3/SUPER-GEMEIN.vst3" "$a/CLAP/SUPER-GEMEIN.clap" "$a/LV2/SUPER-GEMEIN.lv2" "$a/Standalone/SUPER-GEMEIN" $o/
           cp README.md $o/
           tar czf $o.tar.gz $o
 

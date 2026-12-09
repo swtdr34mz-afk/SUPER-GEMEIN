@@ -8,6 +8,7 @@
  *
  * The sound, as the Super Gemini's: digital oscillators, clean and exact (their life comes from SUPER, the stereo
  * field and DRIFT, not from wobble), a warm analogue 4-pole that sings when driven, everything wide. */
+#include "swtd_vcm.h"
 #include "gemein.h"
 #include "curves.h"
 #include <math.h>
@@ -359,6 +360,8 @@ typedef struct { uint8_t mask; int8_t note; } route_t;
 typedef struct { int src, dst; float *amt; } mxl_t;      /* an active matrix entry */
 
 struct sg {
+    swtd_vcm_card_t vcm[2 * NV];   /* VCM: each voice (of both layers) its own small, fixed character */
+    float vcm_amt;
     float sr, osr, nlpa;
     int os, offline;
     float p[SG_NPARAM], ps[SG_NPARAM];
@@ -506,6 +509,7 @@ sg_t *sg_new(float sr)
     for (int i = 0; i < SG_NPARAM; i++) { u->p[i] = sg_param_info(i)->def; u->ps[i] = u->p[i]; }
     for (int m = 0; m < 2; m++) { seq_empty(&u->layer[m].seq); u->layer[m].rec_step = -1; }
     sg_set_rate(u, sr);
+    swtd_vcm_make(u->vcm, 2 * NV, 1, swtd_vcm_seed("super gemein"), 0.0f);
     return u;
 }
 void sg_free(sg_t *u)
@@ -1199,8 +1203,11 @@ static inline float pd(const float *p, const float *dd, int dest, int param) { r
  * pitches, the oscillators' and the filter's settings (the envelopes, the LFOs, the cutoff and the VCA run every
  * sample) */
 #define KR 8
+static const swtd_vcm_card_t *vcard(const sg_t *u, int m, const voice_t *v) { return &u->vcm[m * NV + (int)(v - u->layer[m].v)]; }
+
 static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
 {
+    const swtd_vcm_card_t *vk = vcard(u, m, v);
     kstate_t *K = &v->k;
     vparams_t *q = &K->q;
     const float *p = u->ps + PP(m, 0), *pc = u->p + PP(m, 0);
@@ -1260,7 +1267,7 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     float bend = u->bendv * bendr + (trig == LT_ON ? v->at * p[MP_BEND_DDS] * 12.0f : 0.0f);
     float base = v->pitch + v->uoff + 12.0f * ((float)(int)pc[MP_OCTAVE] - 2.0f) + uc_transpose(u->p[P_TRANSPOSE])
                  + uc_fine(u->ps[P_FINE]) / 100.0f + uc_semi7(u->ps[P_PDETUNE]) + (m ? uc_semi7(u->ps[P_LDETUNE]) : 0.0f)
-                 + (v->note >= 0 ? u->nbend[v->note & 127] : 0.0f);
+                 + (v->note >= 0 ? u->nbend[v->note & 127] : 0.0f) + vk->cents * 0.01f;   /* (VCM) */
     float perf = bend + v->rib + v->l2 * p[MP_L2_DDS] * p[MP_L2_DDS] * 12.0f;
     float dml = clampf(p[MP_DM_LFO1] + dd[DD_DMLFO1], 0, 1);
     float pm_e = p[MP_DM_ENV1] * p[MP_DM_ENV1] * 36.0f * e1b;
@@ -1338,11 +1345,11 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
         K->cbase[s] = f_lpf_oct(pd(p, dd, DD_LPF, MP_LPF)) + kt * (v->pitch + v->uoff - 60.0f) / 12.0f + bendv
                       + (u->cc74 - 0.5f) * 6.0f + dyn * (v->vel - 0.65f) * 2.4f
                       + (v->note >= 0 ? (u->nslide[v->note & 127] - 0.5f) * 5.0f : 0.0f)
-                      + drift * clampf(S->drift, -1.5f, 1.5f) * 0.25f + v->cvar * 0.04f + (s ? 0.012f : -0.012f) * (float)bin;
+                      + drift * clampf(S->drift, -1.5f, 1.5f) * 0.25f + v->cvar * 0.04f + (s ? 0.012f : -0.012f) * (float)bin + vk->cutoff;
         q->hpa[s] = one_minus_exp(6.2832f * clampf(f_hpf(p[MP_HPF]) * fexp2(md[MD_HPF] * 5.0f), 5.0f, 0.4f * u->osr) / u->osr);
     }
     q->fm = p[MP_F_DDS2] * p[MP_F_DDS2] + dd[DD_FDDS2] * 0.5f;
-    float res = clampf(p[MP_RES] + md[MD_RES] * 0.5f, 0, 1);
+    float res = clampf(p[MP_RES] + md[MD_RES] * 0.5f + vk->reso, 0, 1);
     q->res = res * res * (2.0f - res) * 1.05f;
     q->drive = (int)pc[MP_DRIVE];
     q->comp = q->drive == DR_1;
@@ -1452,7 +1459,7 @@ static void voice_sample(sg_t *u, int m, voice_t *v, float bpm, float *L, float 
         float e = K->vsrc == VS_ENV2 ? e2 : S->eg.lvl;
         e = e * (0.3f + 0.7f * e);
         float trem = 1.0f - K->vl1 * (1.0f - uni01(K->lw, S->lval));
-        q->s[s].vca = fmaxf(0.0f, e * K->lev * trem * gl2);
+        q->s[s].vca = fmaxf(0.0f, e * K->lev * trem * gl2) * vcard(u, m, v)->level;   /* (VCM) */
     }
     float l, r;
     voice_tick(u, v, q, &l, &r);
@@ -1741,3 +1748,12 @@ float sg_lfo(const sg_t *u, int m, int which)
 }
 float sg_delay_led(const sg_t *u, int m) { return u->layer[m & 1].dled < 0.12f ? 1.0f : 0.0f; }
 float sg_level(const sg_t *u, int m) { return u->layer[m & 1].meter; }
+
+/* VCM: 0..1 (0: every voice alike, as before) */
+void sg_vcm(sg_t *u, float amount)
+{
+    if (amount < 0) amount = 0; else if (amount > 1) amount = 1;
+    if (amount == u->vcm_amt) return;
+    u->vcm_amt = amount;
+    swtd_vcm_make(u->vcm, 2 * NV, 1, swtd_vcm_seed("super gemein"), amount);
+}
