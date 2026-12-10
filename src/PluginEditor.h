@@ -13,6 +13,7 @@
 #include "SwtdHelp.h"
 #include "TipsText.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 #include "Art.h"
 
 juce::String sgValueText(int i, float v);
@@ -342,5 +343,6 @@ private:
     /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */
     swtd::Tips tips { this, "super-gemein", kTips };
     swtd::ValueEntry values { this, tips };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SgEditor)
 };

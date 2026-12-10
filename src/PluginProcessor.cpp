@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -57,7 +58,7 @@ SgProcessor::SgProcessor()
         sg_preset_seq(0, m, &shown[m]);
     }
     seqCmds.reserve(256);
-    {   /* a new instance starts with the first performance */
+    {   /* a new instance starts from the INIT PATCH */
         std::vector<float> v((size_t)SG_NPARAM);
         sg_preset_values(0, v.data());
         for (int i = 0; i < SG_NPARAM; i++) params[(size_t)i]->setValueNotifyingHost(params[(size_t)i]->convertTo0to1(v[(size_t)i]));
@@ -66,6 +67,7 @@ SgProcessor::SgProcessor()
     for (int m = 0; m < 2; m++) sg_seq_set(engine, m, &shown[m]);
     ui = std::make_shared<juce::SharedResourcePointer<sg_ui::UiResources>>();   /* (the panel drawn now, in the background) */
     uiScale.store(lastScale());
+    keepLegacyBank();
     loadUserPresets();
 }
 
@@ -372,11 +374,43 @@ juce::File SgProcessor::presetFolder()
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("Presets");
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had SUPER GEMEIN before keeps the old
+ * bank, written once as their own presets into Presets/Legacy (new players start without it). Their own presets are
+ * never touched. */
+void SgProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("SUPER GEMEIN", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)SG_NPARAM);
+    for (int k = 0; k < SG_NLEGACY; k++) {
+        sg_legacy_values(k, v.data());
+        juce::XmlElement xml("GEMEINPRESET");
+        xml.setAttribute("name", juce::String(SG_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < SG_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
+        for (int m = 0; m < 2; m++) {
+            sg_seq_t q;
+            sg_legacy_seq(k, m, &q);
+            xml.setAttribute(m ? "seqLower" : "seqUpper", seqToText(q));
+        }
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(SG_LEGACY[k].name) + ".gemein");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void SgProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.gemein");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.gemein");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     std::vector<float> def((size_t)SG_NPARAM);
     sg_preset_values(-1, def.data());
     for (auto &f : files)

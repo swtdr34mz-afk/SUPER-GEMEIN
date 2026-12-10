@@ -54,6 +54,7 @@ public:
     std::vector<UserPreset> userPresets;
     static juce::File presetFolder();
     void loadUserPresets();
+    void keepLegacyBank();
     int savePreset(const juce::String &name);
     /* PATCH: one layer of a performance into the layer being edited; MANUAL + SHIFT: the INIT PATCH into a layer */
     void loadPatch(int program, int intoLayer);

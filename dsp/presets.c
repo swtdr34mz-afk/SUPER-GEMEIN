@@ -226,7 +226,7 @@ static const char Q_SEQBASS[] = "C2! . C2 C3 . C2 Eb2 F2! . F2 C2 . G1! Bb1 C2 C
 static const char Q_PULSE[] = "C3+Eb3+G3! . C3+Eb3+G3 C3+Eb3+G3~ C3+F3+Ab3 . Bb2+D3+F3! . Bb2+Eb3+G3 . Bb2+Eb3+G3~ "
                               "Ab2+C3+Eb3 G2+B2+D3! . G2+C3+Eb3 .";
 
-const sg_preset_t SG_PRESETS[] = {
+const sg_preset_t SG_LEGACY[] = {
     { "GEMEIN PAD", "PAD", S_GEMEIN, { 0, 0 } },        { "SUPER WIDE", "PAD", S_SUPERWIDE, { 0, 0 } },
     { "DRIFTING EARS", "PAD", S_DRIFTING, { 0, 0 } },   { "HALO STRINGS", "STRINGS", S_HALO, { 0, 0 } },
     { "GLASS CATHEDRAL", "PAD", S_CATHEDRAL, { 0, 0 } }, { "VOX ANGELS", "PAD", S_ANGELS, { 0, 0 } },
@@ -252,7 +252,7 @@ const sg_preset_t SG_PRESETS[] = {
     { "MORPH PAD", "CHIMERA", S_MORPHPAD, { 0, 0 } },   { "SCAN BELLS", "CHIMERA", S_SCANBELLS, { 0, 0 } },
     { "INIT", "INIT", S_INIT, { 0, 0 } },
 };
-const int SG_NPRESETS = (int)(sizeof SG_PRESETS / sizeof SG_PRESETS[0]);
+const int SG_NLEGACY = (int)(sizeof SG_LEGACY / sizeof SG_LEGACY[0]);
 
 /* a hand set the faders, not a table: the ones in use a hair off their round values (each performance, each fader its
  * own way; the filter's cutoff least of all, nothing that is off turned on, the sound the same) */
@@ -279,12 +279,12 @@ static void humanize(int preset, float *out)
         }
 }
 
-void sg_preset_values(int i, float *out)
+void sg_legacy_values(int i, float *out)
 {
     for (int p = 0; p < SG_NPARAM; p++) out[p] = sg_param_info(p)->def;
-    if (i < 0 || i >= SG_NPRESETS) return;
-    for (const sg_set_t *s = SG_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;
-    if (SG_PRESETS[i].set != S_INIT) humanize(i, out);
+    if (i < 0 || i >= SG_NLEGACY) return;
+    for (const sg_set_t *s = SG_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    if (SG_LEGACY[i].set != S_INIT) humanize(i, out);
 }
 
 static int note_of(const char *t, int len)
@@ -337,8 +337,28 @@ void sg_seq_parse(const char *text, sg_seq_t *out)
     out->length = (int8_t)(step < 1 ? 16 : step);
 }
 
+void sg_legacy_seq(int i, int layer, sg_seq_t *out)
+{
+    const char *t = i >= 0 && i < SG_NLEGACY ? SG_LEGACY[i].seq[layer & 1] : 0;
+    sg_seq_parse(t, out);
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (GEMEIN PAD pad, GEMEIN POLY poly, DRIVE BASS bass) -
+ * the rest is the player's to make. LEGACY (SG_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const sg_preset_t SG_PRESETS[] = {
+    { "INIT PATCH", "INIT", S_INIT, { 0, 0 } },
+    { "GEMEIN PAD", "SIGNATURE", S_GEMEIN, { 0, 0 } },
+    { "GEMEIN POLY", "SIGNATURE", S_GEMPOLY, { 0, 0 } },
+    { "DRIVE BASS", "SIGNATURE", S_DRIVEBASS, { 0, 0 } },
+};
+const int SG_NPRESETS = 4;
+static const int SG_PICK[4] = {46, 0, 8, 27};
+void sg_preset_values(int i, float *out)
+{
+    sg_legacy_values(SG_PICK[i < 0 || i >= 4 ? 0 : i], out);
+}
 void sg_preset_seq(int i, int layer, sg_seq_t *out)
 {
-    const char *t = i >= 0 && i < SG_NPRESETS ? SG_PRESETS[i].seq[layer & 1] : 0;
-    sg_seq_parse(t, out);
+    sg_legacy_seq(SG_PICK[i < 0 || i >= 4 ? 0 : i], layer, out);
 }
