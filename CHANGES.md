@@ -5,7 +5,9 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
-- [minor] A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - GEMEIN PAD (pad), GEMEIN POLY (poly) and DRIVE BASS (bass). SUPER GEMEIN is an instrument to learn, not a preset dispenser
+
+## 0.5.0
+- A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - GEMEIN PAD (pad), GEMEIN POLY (poly) and DRIVE BASS (bass). SUPER GEMEIN is an instrument to learn, not a preset dispenser
 - Already had SUPER GEMEIN? Your own presets stay right where they are, and the old factory presets are kept for you in Presets/Legacy
 - New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
 
