@@ -1537,6 +1537,11 @@ static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, i
         L->dl[c][L->dw] = w;
     }
     if (++L->dw >= L->dlen) L->dw = 0;
+    if (pp) {   /* (the second side's echoes come a feedback quieter by nature: evened out, so the repeats sit as loud left as right) */
+        const float f2 = fbk > 1.0f ? 1.0f : fbk, g = f2 > 0.35f ? f2 : 0.35f;
+        const float p1 = sqrtf((1.0f + f2 * f2) / (1.0f + f2 * f2 / (g * g)));
+        o[0] *= p1; o[1] *= p1 / g;
+    }
     *l += o[0]; *r += o[1];
     L->dled += 1.0f / fmaxf(d, 1.0f);
     if (L->dled >= 1.0f) L->dled -= 1.0f;
