@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.4.8
 - Fix: the ping-pong delay sits as loud on the right as on the left (it leaned to the left)
 
 ## 0.4.7
