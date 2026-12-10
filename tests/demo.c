@@ -42,9 +42,9 @@ static sg_t *with_preset(int i)
 {
     sg_t *u = sg_new(SR);
     float v[SG_NPARAM];
-    sg_preset_values(i, v);
+    sg_legacy_values(i, v);
     for (int p = 0; p < SG_NPARAM; p++) sg_param(u, p, v[p]);
-    for (int m = 0; m < 2; m++) { sg_seq_t s; sg_preset_seq(i, m, &s); sg_seq_set(u, m, &s); }
+    for (int m = 0; m < 2; m++) { sg_seq_t s; sg_legacy_seq(i, m, &s); sg_seq_set(u, m, &s); }
     sg_set_rate(u, SR);
     return u;
 }
@@ -72,6 +72,7 @@ static void play(sg_t *u, float *l, float *r, int n)
 
 int main(void)
 {
+    check(SG_NPRESETS == 4 && strcmp(SG_PRESETS[0].name, "INIT PATCH") == 0, "factory: INIT + 3 SIGNATURE");
 #if defined(__x86_64__) || defined(__i386__)
     _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);                    /* (as the plugin runs: denormals flushed) */
     _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
@@ -79,9 +80,9 @@ int main(void)
     const int n = SR * 6;
     float *l = malloc(sizeof(float) * n), *r = malloc(sizeof(float) * n);
     char path[256];
-    printf("SUPER GEMEIN: %d factory performances, %d parameters\n", SG_NPRESETS, SG_NPARAM);
+    printf("SUPER GEMEIN: %d factory performances, %d parameters\n", SG_NLEGACY, SG_NPARAM);
     double worst = 0;
-    for (int i = 0; i < SG_NPRESETS; i++) {
+    for (int i = 0; i < SG_NLEGACY; i++) {
         sg_t *u = with_preset(i);
         clock_t t0 = clock();
         play(u, l, r, n);
@@ -96,9 +97,9 @@ int main(void)
         }
         double rm = sqrt(s / (2.0 * n));
         char what[160];
-        snprintf(what, sizeof what, "%-18s rms %.3f peak %.2f cpu %4.1f%%", SG_PRESETS[i].name, rm, pk, cpu);
+        snprintf(what, sizeof what, "%-18s rms %.3f peak %.2f cpu %4.1f%%", SG_LEGACY[i].name, rm, pk, cpu);
         check(bad == 0 && (rm > 0.01 || pk > 0.15) && rm < 0.45 && pk < 1.0, what);   /* (a pluck: its peak) */
-        snprintf(path, sizeof path, "out/%02d %s.wav", i + 1, SG_PRESETS[i].name);
+        snprintf(path, sizeof path, "out/%02d %s.wav", i + 1, SG_LEGACY[i].name);
         for (char *c = path + 4; *c; c++) if (*c == '/') *c = '-';
         wav(path, l, r, n);
         sg_free(u);
@@ -335,12 +336,12 @@ int main(void)
        with the same keys on the new patch alone, so a patch that rings on by design does not count */
     {
         static float hl[1024], hr[1024], hv[SG_NPARAM];
-        for (int k = 0; k < SG_NPRESETS; k++) {
-            int k2 = (k + 1) % SG_NPRESETS;
+        for (int k = 0; k < SG_NLEGACY; k++) {
+            int k2 = (k + 1) % SG_NLEGACY;
             double res[2];
             for (int pass = 0; pass < 2; pass++) {
                 sg_t *w = sg_new(SR);
-                sg_preset_values(pass ? k2 : k, hv);
+                sg_legacy_values(pass ? k2 : k, hv);
                 for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, hv[i]);
                 double s2 = 0;
                 int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
@@ -348,7 +349,7 @@ int main(void)
                     if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 1) { sg_note_on(w, 60, 0.8f); sg_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 2) {
-                        if (!pass) { sg_preset_values(k2, hv); for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, hv[i]); }
+                        if (!pass) { sg_legacy_values(k2, hv); for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, hv[i]); }
                         int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; sg_render(w, hl, hr, m); M -= m; t += m; }
                         sg_note_off(w, 60); sg_note_off(w, 64);
                         continue;
@@ -380,7 +381,7 @@ int main(void)
         static float fl[64], fr[64], pv[SG_NPARAM];
         for (int it = 0; it < 120; it++) {
             sg_t *w = sg_new(48000.0f);
-            sg_preset_values(it % SG_NPRESETS, pv);
+            sg_legacy_values(it % SG_NLEGACY, pv);
             for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, it >= 30 ? RNDV(i) : pv[i]);
             NOTE(48); NOTE(55); NOTE(60); NOTE(64);
             for (int b = 0; b < 48000 / 64; b++) {
@@ -411,7 +412,7 @@ int main(void)
         const char *worstWhat = "";
         for (unsigned e = 0; e < sizeof evs / sizeof evs[0]; e++) {
             sg_t *w = sg_new(48000.0f);
-            sg_preset_values(0, pv);
+            sg_legacy_values(0, pv);
             pv[evs[e].p] = evs[e].from;
             for (int i = 0; i < SG_NPARAM; i++) sg_param(w, i, pv[i]);
             NOTE(48); NOTE(55); NOTE(60);

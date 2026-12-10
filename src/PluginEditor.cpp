@@ -2101,10 +2101,27 @@ SgEditor::SgEditor(SgProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
     setResizeLimits(sg_ui::Panel::W * 35 / 100, sg_ui::Panel::H * 35 / 100, sg_ui::Panel::W * 3 / 2, sg_ui::Panel::H * 3 / 2);
     ready = true;
     setSize((int)std::lround(sg_ui::Panel::W * s), (int)std::lround(sg_ui::Panel::H * s));
+    if (welcome::pending("SUPER GEMEIN")) {
+        welcome::Card::Info wi;
+        wi.plugin = "SUPER GEMEIN";
+        wi.title = "SUPER GEMEIN";
+        wi.glow = C_RED;
+        for (int i = 1; i < SG_NPRESETS && i <= 3; i++)
+            { juce::String n(SG_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<SgEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 SgEditor::~SgEditor() { SgProcessor::rememberScale(proc.uiScale.load()); }
 void SgEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     float s = (float)getWidth() / (float)sg_ui::Panel::W;
     zoom.resized();
     if (ready) proc.uiScale.store(s);
