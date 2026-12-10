@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Tooltips explain every control: hover a knob, key or fader for a line on what it does (from the new manual on the homepage).
 
 ## 0.4.8
 - Fix: the ping-pong delay sits as loud on the right as on the left (it leaned to the left)
