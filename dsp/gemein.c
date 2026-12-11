@@ -365,6 +365,8 @@ struct sg {
     float sr, osr, nlpa;
     int os, offline;
     float p[SG_NPARAM], ps[SG_NPARAM];
+    int ps_still;
+    long quiet_n;                          /* samples in a row: no voice, no key, the output under -120 dB */                          /* 1: the smoothed values reached their targets (nothing to smooth) */
     float smooth;
     layer_t layer[2];
     route_t route[128];
@@ -415,6 +417,7 @@ void sg_param(sg_t *u, int p, float v)
     v = clampf(v, 0.0f, sg_param_max(p));
     if (d->kind == PK_CHOICE || d->kind == PK_SWITCH) v = floorf(v + 0.5f);
     u->p[p] = v;
+    u->ps_still = 0;
     if (d->kind == PK_CHOICE || d->kind == PK_SWITCH) u->ps[p] = v;
     if (p == P_QUALITY) set_os(u);
 }
@@ -487,6 +490,7 @@ void sg_set_rate(sg_t *u, float sr)
     memset(u->keyn, 0, sizeof u->keyn);
     memset(u->sustained, 0, sizeof u->sustained);
     u->smooth = 1.0f - expf(-1.0f / (0.012f * sr));
+    u->ps_still = 0;
     /* CHIMERA's reverb: eight lines up to 170 ms, the shimmer's 100 ms */
     free(u->rv); free(u->ps_buf);
     int ln = (int)(0.17f * sr) + 4;
@@ -1657,8 +1661,27 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     build_lists(u);
     const int chim = u->p[P_CHIMERA] > 0.5f;
+    /* silence: no voice, no key down, no arp, the echoes long gone - nothing to compute, the output is silent */
+    int busy = arp_on(u, 0) || arp_on(u, 1);
+    for (int m = 0; m < 2 && !busy; m++)
+        for (int k = 0; k < NV; k++) if (u->layer[m].v[k].active) { busy = 1; break; }
+    for (int k = 0; k < 128 && !busy; k++) if (u->keyn[k]) busy = 1;
+    if (!busy && u->ps_still && u->quiet_n >= (long)(0.5f * sr)) {
+        for (int i = 0; i < n; i++) outl[i] = outr[i] = 0.0f;
+        u->ppq += (double)bpm / 60.0 / (double)sr * n;
+        return;
+    }
+    float out_pk = 0.0f;
     for (int i = 0; i < n; i++) {
-        for (int k = 0; k < SG_NPARAM; k++) u->ps[k] += (u->p[k] - u->ps[k]) * u->smooth;
+        if (!u->ps_still) {                    /* (once a whole pass changes nothing, nothing changes until a new value) */
+            int moved = 0;
+            for (int k = 0; k < SG_NPARAM; k++) {
+                float o = u->ps[k];
+                u->ps[k] += (u->p[k] - u->ps[k]) * u->smooth;
+                moved |= u->ps[k] != o;
+            }
+            u->ps_still = !moved;
+        }
         u->ppq += (double)bpm / 60.0 / (double)sr;
         /* the ribbon: a bend from the touch, back to nothing when let go */
         float rt = u->rib_on || u->p[P_RIBHOLD] > 0.5f ? (u->rib_pos - u->rib_pos0) * 12.0f : 0.0f;   /* (RIBBON HOLD: it stays) */
@@ -1719,7 +1742,9 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
         if (fabsf(Lo) > 0.9f) Lo = (Lo > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(Lo) - 0.9f) * 10.0f));
         if (fabsf(Ro) > 0.9f) Ro = (Ro > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(Ro) - 0.9f) * 10.0f));
         outl[i] = Lo; outr[i] = Ro;
+        out_pk = fmaxf(out_pk, fmaxf(fabsf(Lo), fabsf(Ro)));
     }
+    u->quiet_n = !busy && out_pk < 1e-6f ? u->quiet_n + n : 0;
 }
 
 /* ---------------------------------------------------------------------------- the panel --- */
