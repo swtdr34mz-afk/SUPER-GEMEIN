@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Your own presets come back: sounds saved in another place (an older name of the plugin's folder, or Documents/AppData when one of them was blocked on a start) are gathered once into your presets, folders included; nothing is overwritten or deleted <!-- no-announce -->
 
 ## 0.5.3
 - Lighter on the CPU: with no key down and the echoes gone, the synth rests instead of computing silence <!-- no-announce -->
