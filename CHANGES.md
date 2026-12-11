@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.5.3
 - Lighter on the CPU: with no key down and the echoes gone, the synth rests instead of computing silence <!-- no-announce -->
 
 ## 0.5.2
