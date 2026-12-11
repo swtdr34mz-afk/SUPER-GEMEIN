@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String sgValueText(int i, float v)
@@ -74,7 +75,7 @@ SgProcessor::SgProcessor()
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("settings.xml");
+    return swtd::folder::of("SUPER GEMEIN").getChildFile("settings.xml");
 }
 double SgProcessor::setting(const char *name, double def)
 {
@@ -372,7 +373,7 @@ void SgProcessor::initPatch(int layer)
 
 juce::File SgProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("SUPER GEMEIN").getChildFile("Presets");
+    return swtd::folder::of("SUPER GEMEIN").getChildFile("Presets");
 }
 
 /* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had SUPER GEMEIN before keeps the old
