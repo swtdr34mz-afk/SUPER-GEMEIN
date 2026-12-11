@@ -6,7 +6,8 @@
  *   for (auto &e : swtd::presets::scan (folder, "*.fake5"))   // e.file, e.category ("" = no folder)
  *   swtd::presets::addHeaders (menu ...)                       // see below: one section header per category
  *
- * Presets left in another place come along by themselves, once: the same folder in Documents vs AppData (a plugin
+ * Presets left in another place come along by themselves, once: the same folder in Documents vs AppData, inside or
+ * outside the main folder swtdr34mz (a plugin
  * that falls back to AppData when Documents is blocked), and a former name of the plugin's folder when the call
  * names it: scan (folder, "*.fake5", {"FAKE5"}). Copied, never moved, overwritten or deleted; Legacy is left out.
  */
@@ -42,12 +43,16 @@ inline void gatherOnce(const juce::File &root, const juce::String &pattern, cons
     auto mark = root.getChildFile(".own-presets-gathered");
     if (mark.existsAsFile())
         return;
-    juce::File bases[] = {juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
-                          juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)};
+    auto docs = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+         appData = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+    /* the shared main folder first (SwtdFolder.h), then the places older versions used */
+    juce::File bases[] = {docs.getChildFile("swtdr34mz"), appData.getChildFile("swtdr34mz"), docs, appData};
     juce::String rel;                                   /* e.g. "F1VE/Programs" */
     for (auto &b : bases)
-        if (root.isAChildOf(b))
+        if (root.isAChildOf(b)) {
             rel = root.getRelativePathFrom(b).replaceCharacter('\\', '/');
+            break;
+        }
     if (rel.isEmpty())
         return;
     auto first = rel.upToFirstOccurrenceOf("/", false, false), rest = rel.fromFirstOccurrenceOf("/", true, false);
