@@ -52,6 +52,7 @@ public:
     /* the user's own performances (SAVE): files in Documents/SUPER GEMEIN/Presets, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; sg_seq_t seq[2]; };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
     void keepLegacyBank();
