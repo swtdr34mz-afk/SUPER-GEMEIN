@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
 
 ## 0.5.0
 - A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - GEMEIN PAD (pad), GEMEIN POLY (poly) and DRIVE BASS (bass). SUPER GEMEIN is an instrument to learn, not a preset dispenser

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "BinaryData.h"
 #include <cmath>
 #include <mutex>
@@ -709,10 +710,10 @@ void Panel::presetMenu()
     if (!proc.userPresets.empty()) {
         m.addSeparator();
         m.addSectionHeader("USER");
-        for (size_t i = 0; i < proc.userPresets.size(); i++) {
-            int idx = SG_NPRESETS + (int)i;
-            m.addItem(idx + 1, juce::String(idx + 1).paddedLeft('0', 3) + "  " + proc.userPresets[i].name, true, idx == cur);
-        }
+        swtd::presets::addGrouped(m, proc.userCategories, cur - SG_NPRESETS, [&](juce::PopupMenu &t, int i) {
+            int idx = SG_NPRESETS + i;
+            t.addItem(idx + 1, juce::String(idx + 1).paddedLeft('0', 3) + "  " + proc.userPresets[(size_t)i].name, true, idx == cur);
+        });
     }
     m.addSeparator();
     m.addItem(10000, "SAVE PERFORMANCE...");

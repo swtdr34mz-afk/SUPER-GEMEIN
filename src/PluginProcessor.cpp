@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
@@ -406,11 +407,9 @@ void SgProcessor::keepLegacyBank()
 void SgProcessor::loadUserPresets()
 {
     userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.gemein");
-    files.sort();
-    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.gemein");
-    old.sort();
-    files.addArray(old);   /* (the old bank after the player's own) */
+    userCategories.clear();
+    /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
+    auto files = swtd::presets::files(presetFolder(), "*.gemein");
     std::vector<float> def((size_t)SG_NPARAM);
     sg_preset_values(-1, def.data());
     for (auto &f : files)
@@ -423,6 +422,7 @@ void SgProcessor::loadUserPresets()
                 u.v[(size_t)i] = juce::jlimit(0.0f, sg_param_max(i), (float)xml->getDoubleAttribute("p" + juce::String(i), def[(size_t)i]));
             for (int m = 0; m < 2; m++) seqFromText(xml->getStringAttribute(m ? "seqLower" : "seqUpper"), u.seq[m]);
             userPresets.push_back(std::move(u));
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
 }
 
