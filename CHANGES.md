@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work
 
 ## 0.5.0
 - A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - GEMEIN PAD (pad), GEMEIN POLY (poly) and DRIVE BASS (bass). SUPER GEMEIN is an instrument to learn, not a preset dispenser

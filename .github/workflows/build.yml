@@ -175,6 +175,7 @@ jobs:
           o=SUPERGEMEIN-macOS
           mkdir -p $o
           cp -R "$a/VST3/SUPER-GEMEIN.vst3" "$a/CLAP/SUPER-GEMEIN.clap" "$a/AU/SUPER-GEMEIN.component" "$a/Standalone/SUPER-GEMEIN.app" $o/
+          plutil -extract NSBluetoothAlwaysUsageDescription raw "$o/SUPER-GEMEIN.app/Contents/Info.plist"
           for b in $o/*.vst3 $o/*.clap $o/*.component $o/*.app; do codesign --force --deep -s - "$b"; done
           lipo -info "$o/SUPER-GEMEIN.vst3/Contents/MacOS/SUPER-GEMEIN"
           cp README.md $o/
