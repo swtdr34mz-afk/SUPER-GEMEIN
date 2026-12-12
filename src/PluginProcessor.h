@@ -96,6 +96,8 @@ private:
     std::vector<std::atomic<float> *> raw;
     float sent[SG_NPARAM];
     int mpeNote[17] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    bool mpeAuto = false; float mpeRange = 48.0f; int heldOn[17] = {};
+    int rpnMsb[17] = { 127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127 }, rpnLsb[17] = { 127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127,127 };
     float mpeBend[17] = {}, mpeSlide[17] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };
     int program = 0, hostProgram = 0;
     juce::CriticalSection stateLock;

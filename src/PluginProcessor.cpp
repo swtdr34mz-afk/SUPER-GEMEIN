@@ -224,10 +224,28 @@ void SgProcessor::seqFromText(const juce::String &t, sg_seq_t &s)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void SgProcessor::handleMidi(const juce::MidiMessage &m)
 {
-    /* MPE (lower zone): channel 1 the whole instrument's, 2..16 one note each - its bend (48 semitones), its
+    /* MPE (lower zone): channel 1 the whole instrument's, 2..16 one note each - its bend (48 semitones or what the
+       controller sends), its
        pressure, its slide (CC 74) */
     const int ch = m.getChannel();
-    if (raw[(size_t)P_MPE]->load() > 0.5f && ch >= 2 && ch <= 16) {
+    /* RPNs: 0 = a member channel's bend range (taken over from the controller), 6 = MPE on/off (MCM) */
+    if (m.isController() && ch >= 1 && ch <= 16) {
+        const int cc = m.getControllerNumber(), v = m.getControllerValue();
+        if (cc == 101) { rpnMsb[ch] = v; return; }
+        if (cc == 100) { rpnLsb[ch] = v; return; }
+        if (cc == 6 && rpnMsb[ch] == 0) {
+            if (rpnLsb[ch] == 6 && ch == 1) { mpeAuto = v > 0; return; }
+            if (rpnLsb[ch] == 0 && ch >= 2) { mpeRange = (float)juce::jlimit(1, 96, v); return; }
+        }
+    }
+    /* no switch needed: notes held on two member channels at once mean an MPE controller */
+    if (ch >= 2 && ch <= 16) {
+        if (m.isNoteOn()) {
+            for (int c = 2; c <= 16; c++) if (c != ch && heldOn[c] > 0) mpeAuto = true;
+            heldOn[ch]++;
+        } else if (m.isNoteOff() && heldOn[ch] > 0) heldOn[ch]--;
+    }
+    if ((mpeAuto || raw[(size_t)P_MPE]->load() > 0.5f) && ch >= 2 && ch <= 16) {
         if (m.isNoteOn()) {
             mpeNote[ch] = m.getNoteNumber();
             sg_note_bend(engine, mpeNote[ch], mpeBend[ch]);
@@ -237,7 +255,7 @@ void SgProcessor::handleMidi(const juce::MidiMessage &m)
             sg_note_off(engine, m.getNoteNumber());
             if (mpeNote[ch] == m.getNoteNumber()) mpeNote[ch] = -1;
         } else if (m.isPitchWheel()) {
-            mpeBend[ch] = (float)(m.getPitchWheelValue() - 8192) / 8192.0f * 48.0f;
+            mpeBend[ch] = (float)(m.getPitchWheelValue() - 8192) / 8192.0f * mpeRange;
             if (mpeNote[ch] >= 0) sg_note_bend(engine, mpeNote[ch], mpeBend[ch]);
         } else if (m.isChannelPressure()) {
             if (mpeNote[ch] >= 0) sg_poly_pressure(engine, mpeNote[ch], (float)m.getChannelPressureValue() / 127.0f);
