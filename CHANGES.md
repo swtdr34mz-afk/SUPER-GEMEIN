@@ -5,7 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
-- MPE now switches itself on: as soon as an MPE controller plays (or sends its MPE message), no setting needed. The bend range comes from the controller, otherwise 48 semitones. The MPE switch still forces it on.
+- MPE now switches itself on: as soon as an MPE controller plays (or sends its MPE message), no setting needed. The bend range comes from the controller, otherwise 48 semitones. The MPE switch still forces it on. <!-- no-announce -->
 
 ## 0.5.5
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
