@@ -7,7 +7,7 @@
 name: automerge
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, unlabeled]
   workflow_run:
     workflows: [build]
     types: [completed]
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   label:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.action != 'unlabeled' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -29,19 +29,26 @@ jobs:
         run: '[ "${{ github.event.repository.private }}" = "true" ] || gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=mac" --silent'
 
   merge:
+    # (also when the label 'hold' comes off a PR whose build is already green: nothing else would start the merge then)
     if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request' && github.event.action == 'unlabeled' && github.event.label.name == 'hold' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
-    concurrency: automerge-${{ github.event.workflow_run.head_sha }}
+    concurrency: automerge-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
     steps:
       - name: merge when green
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
           RUN: ${{ github.event.workflow_run.id }}
         run: |
           R=$GITHUB_REPOSITORY
+          if [ -z "$RUN" ]; then   # ('hold' taken off: the newest green build of this head)
+            RUN=$(gh api "repos/$R/actions/runs?head_sha=$SHA&event=pull_request&per_page=20" --jq '[.workflow_runs[] | select(.name == "build" and .conclusion == "success")] | first | .id // empty')
+            [ -n "$RUN" ] || { echo "no green build of $SHA yet: the build's end will merge it"; exit 0; }
+          fi
           pr=$(gh api "repos/$R/commits/$SHA/pulls" --jq "[.[] | select(.state == \"open\" and .head.sha == \"$SHA\" and .head.repo.full_name == \"$R\")] | first | .number // empty")
           [ -n "$pr" ] || { echo "no open PR of this repo with head $SHA"; exit 0; }
           info=$(gh api "repos/$R/pulls/$pr" --jq '[.draft, ([.labels[].name] | index("hold") != null), .head.ref] | @tsv')
