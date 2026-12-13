@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
 #include "PluginEditor.h"
+#include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "BinaryData.h"
 #include <cmath>
@@ -75,10 +76,7 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     menuClick = e.mods.isPopupMenu();
     if (!menuClick) return false;
     /* the host's own menu for this parameter: MIDI learn, automation */
-    if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
-        if (auto *host = ed->getHostContext())
-            if (auto menu = host->getContextMenuForParameter(panel.proc.param(index())))
-                menu->showNativeMenu(ed->getMouseXYRelative());
+    swtd::MidiLearn::showMenuFor(*this, panel.proc.param(index()));   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;
 }
 void Control::begin()

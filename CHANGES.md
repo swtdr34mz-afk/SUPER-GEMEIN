@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->
 
 ## 0.5.9
 - Fix: the toggle switches always react now. A click on the lever itself flips it over (before, it only moved when you hit the other side); you can also drag a switch up or down or use the mouse wheel. (Thanks XtremeSounds for the report!)

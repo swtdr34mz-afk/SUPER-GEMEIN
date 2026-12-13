@@ -224,6 +224,9 @@ void SgProcessor::seqFromText(const juce::String &t, sg_seq_t &s)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void SgProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     /* MPE (lower zone): channel 1 the whole instrument's, 2..16 one note each - its bend (48 semitones or what the
        controller sends), its
        pressure, its slide (CC 74) */
@@ -471,6 +474,7 @@ int SgProcessor::savePreset(const juce::String &name)
 void SgProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("hostProgram", hostProgram);
@@ -499,7 +503,9 @@ void SgProcessor::setStateInformation(const void *data, int size)
             seqFromText(xml->getStringAttribute(m ? "seqLower" : "seqUpper"), s);
             seqEdit(m, SEQ_LOAD, 0, 0, &s);
         }
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
 }
 
 juce::AudioProcessorEditor *SgProcessor::createEditor() { return new SgEditor(*this); }
