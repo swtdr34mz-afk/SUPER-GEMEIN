@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fix: the toggle switches always react now. A click on the lever itself flips it over (before, it only moved when you hit the other side); you can also drag a switch up or down or use the mouse wheel. (Thanks XtremeSounds for the report!)
 
 ## 0.5.8
 - Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->

@@ -213,16 +213,40 @@ void Toggle::paint(juce::Graphics &g)
     const int variant = (int)(((juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663)) % 3u);
     sg_art::toggleTraced(g, b.getCentre(), 1.3f, pos, positions, variant, !vertical);
 }
+void Toggle::throwTo(int pos)
+{
+    pos = juce::jlimit(0, positions - 1, pos);
+    if (pos == current()) return;
+    begin(); setValue((float)(positions - 1 - pos)); end();
+    repaint();
+}
+/* a click always moves the lever: on the other side it jumps there, on the lever itself it flips over
+   (3 positions: from the middle toward the half clicked, from an end back to the middle); a drag throws it too */
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
+    dragFrom = -1;
     if (!spring && hostMenu(e)) return;
     float f = vertical ? (float)e.y / (float)std::max(1, getHeight()) : (float)e.x / (float)std::max(1, getWidth());
     int pos = juce::jlimit(0, positions - 1, (int)(f * (float)positions));
     if (spring) { sprung = pos - 1; if (sprung) spring(sprung); repaint(); return; }
-    begin(); setValue((float)(positions - 1 - pos)); end();
-    repaint();
+    const int cur = current();
+    if (pos == cur)
+        pos = positions == 2 ? 1 - cur : cur == 1 ? (f < 0.5f ? 0 : 2) : 1;
+    dragFrom = pos;
+    throwTo(pos);
 }
-void Toggle::mouseUp(const juce::MouseEvent &) { menuClick = false; if (spring) { sprung = 0; repaint(); } }
+void Toggle::mouseDrag(const juce::MouseEvent &e)
+{
+    if (spring || menuClick || dragFrom < 0) return;
+    const int d = vertical ? e.getDistanceFromDragStartY() : e.getDistanceFromDragStartX();
+    if (std::abs(d) >= 10) throwTo(dragFrom + (d > 0 ? 1 : -1) * (positions == 2 ? 1 : 1 + std::abs(d) / 30));
+}
+void Toggle::mouseUp(const juce::MouseEvent &) { menuClick = false; dragFrom = -1; if (spring) { sprung = 0; repaint(); } }
+void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    if (spring || std::abs(w.deltaY) < 0.01f) return;
+    throwTo(current() + (w.deltaY > 0 ? -1 : 1));
+}
 
 /* ----------------------------------------------------------------------------------- button --- */
 Button::Button(Panel &p, bool dk, juce::String l) : Control(p, [] { return 0; }, std::move(l)), dark(dk) {}
