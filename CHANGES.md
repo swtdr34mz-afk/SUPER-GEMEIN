@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fixed: old hover-tip texts could stay on screen over the panel after the tip faded out (Windows, e.g. Studio One) until the window was resized. <!-- no-announce -->
 
 ## 0.5.6
 - MPE now switches itself on: as soon as an MPE controller plays (or sends its MPE message), no setting needed. The bend range comes from the controller, otherwise 48 semitones. The MPE switch still forces it on.
