@@ -119,11 +119,17 @@ public:
     Toggle(Panel &p, std::function<int()> t, int positions, bool vertical);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
+    void mouseDrag(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override;
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     int positions;
     bool vertical;
     std::function<void(int)> spring;         /* (the octave switch: -1 or +1) */
     int sprung = 0;
+private:
+    int current() const { return positions - 1 - juce::jlimit(0, positions - 1, (int)std::lround(value())); }
+    void throwTo(int pos);
+    int dragFrom = -1;                       /* (the position when the press began; -1: no drag) */
 };
 
 /* a square button with its LEDs (lit: on; ledLevel: a brightness; two LEDs: led2) */
