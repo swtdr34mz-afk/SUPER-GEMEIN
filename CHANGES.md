@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 0.5.6
 - MPE now switches itself on: as soon as an MPE controller plays (or sends its MPE message), no setting needed. The bend range comes from the controller, otherwise 48 semitones. The MPE switch still forces it on.

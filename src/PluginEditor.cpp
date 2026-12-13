@@ -2117,6 +2117,7 @@ SgEditor::SgEditor(SgProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
         addAndMakeVisible(*welcomeCard);
         welcomeCard->setBounds(getLocalBounds());
     }
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on, HiDPI included */
 }
 SgEditor::~SgEditor() { SgProcessor::rememberScale(proc.uiScale.load()); }
 void SgEditor::resized()
