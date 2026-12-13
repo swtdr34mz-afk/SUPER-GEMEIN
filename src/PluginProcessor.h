@@ -10,11 +10,14 @@
 #include <memory>
 #include <vector>
 #include "gemein.h"
+#include "SwtdMidiLearn.h"
 #include "presets.h"
 
-class SgProcessor : public juce::AudioProcessor
+class SgProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     SgProcessor();
     ~SgProcessor() override;
 
