@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.5.9
 - Fix: the toggle switches always react now. A click on the lever itself flips it over (before, it only moved when you hit the other side); you can also drag a switch up or down or use the mouse wheel. (Thanks XtremeSounds for the report!)
 
 ## 0.5.8
