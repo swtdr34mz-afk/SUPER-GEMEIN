@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
 
 ## 0.5.12
 - Fix: presets you moved or deleted (e.g. the Legacy folder) no longer come back on the next start or update. <!-- no-announce -->
