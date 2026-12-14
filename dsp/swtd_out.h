@@ -84,7 +84,7 @@ static inline void swtd_out_tick(swtd_out_t *o, float *pl, float *pr)
     o->lim_g += (want - o->lim_g) * (want < o->lim_g ? o->lim_a : o->lim_k);
     *pl = swtd_out_knee(lr[0] * o->lim_g, 0.67f, 0.708f);
     *pr = swtd_out_knee(lr[1] * o->lim_g, 0.67f, 0.708f);
-    if (!isfinite(*pl) || !isfinite(*pr)) {   /* (a broken number: silence, the stage from the start) */
+    if (!(*pl - *pl == 0.0f) || !(*pr - *pr == 0.0f)) {   /* (not finite; no isfinite: C and C++ alike) */   /* (a broken number: silence, the stage from the start) */
         *pl = *pr = 0.0f;
         swtd_out_reset(o);
     }
