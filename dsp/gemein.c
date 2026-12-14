@@ -12,6 +12,7 @@
 #include "gemein.h"
 #include "curves.h"
 #include <math.h>
+#include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -366,6 +367,7 @@ struct sg {
     int os, offline;
     float p[SG_NPARAM], ps[SG_NPARAM];
     int ps_still;
+    swtd_out_t out; float out_sr;        /* the output stage (swtd_out.h: warmth, high guard, limiter) */
     long quiet_n;                          /* samples in a row: no voice, no key, the output under -120 dB */                          /* 1: the smoothed values reached their targets (nothing to smooth) */
     float smooth;
     layer_t layer[2];
@@ -1384,8 +1386,8 @@ static void voice_sample(sg_t *u, int m, voice_t *v, float bpm, float *L, float 
     /* DRIFT: a slow wander, each side its own */
     for (int s = 0; s < sides; s++) {
         side_t *S = &v->s[s];
-        S->driftv += (rndf(&v->seed) - S->driftv) * (1.0f / (0.4f * sr));
-        S->drift += (S->driftv * 24.0f - S->drift) * (1.0f / (0.3f * sr));
+        S->driftv += (rndf(&v->seed) - S->driftv) * (1.0f / (2.0f * sr));   /* (slow, as OBERBUERGERMEISTER: never a jitter) */
+        S->drift += (S->driftv * 54.0f - S->drift) * (1.0f / (1.2f * sr));
     }
     /* the envelopes (binaural: each ear's a hair apart) */
     for (int s = 0; s < sides; s++) {
@@ -1658,6 +1660,7 @@ static void build_lists(sg_t *u)
 void sg_render(sg_t *u, float *outl, float *outr, int n)
 {
     float sr = u->sr;
+    if (u->out_sr != sr) { swtd_out_init(&u->out, sr); u->out_sr = sr; }
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     build_lists(u);
     const int chim = u->p[P_CHIMERA] > 0.5f;
@@ -1739,8 +1742,7 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
         float vol = u->ps[P_VOLUME];
         vol = 1.585f * vol * vol;                              /* (+4 dB at the top, unity at 0.8) */
         float Lo = mixL * vol, Ro = mixR * vol;
-        if (fabsf(Lo) > 0.9f) Lo = (Lo > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(Lo) - 0.9f) * 10.0f));
-        if (fabsf(Ro) > 0.9f) Ro = (Ro > 0 ? 1.0f : -1.0f) * (0.9f + 0.1f * tanh_f((fabsf(Ro) - 0.9f) * 10.0f));
+        swtd_out_tick(&u->out, &Lo, &Ro);       /* (warmth, high guard, a limiter riding the gain: chords never distorted, never past -3 dBFS) */
         outl[i] = Lo; outr[i] = Ro;
         out_pk = fmaxf(out_pk, fmaxf(fabsf(Lo), fabsf(Ro)));
     }
