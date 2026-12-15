@@ -1,6 +1,8 @@
 # SUPER GEMEIN – changes
 
 The newest first. Pull requests write their notes under "## Unreleased", one point per line, and leave VERSION
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 alone: after the merge into main the release is made by itself (auto-release.yml), the downloads are built into it,
 and the website and the Discord post follow.
 
