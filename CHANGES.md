@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.5.14
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
 - New: the Mac app has its own icon. <!-- no-announce -->
 - Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
