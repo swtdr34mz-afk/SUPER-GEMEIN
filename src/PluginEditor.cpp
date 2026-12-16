@@ -813,6 +813,11 @@ Panel::Panel(SgProcessor &p) : proc(p)
     relocate();
     proc.keyboardState.addListener(this);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    {   /* Ko-fi: centred under the tag (which ends at x 1930, 20 high at y 40), on the subtitle's height */
+        const float tw = tag.isValid() ? 20.0f * (float)tag.getWidth() / (float)tag.getHeight() : 120.0f;
+        kofi.setBounds(juce::Rectangle<int>(22, 22).withCentre(juce::Point<int>((int)(1930.0f - tw * 0.5f), 77)));
+        addAndMakeVisible(kofi);
+    }
     startTimerHz(30);
 }
 Panel::~Panel() { stopTimer(); proc.keyboardState.removeListener(this); }

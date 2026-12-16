@@ -7,6 +7,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- New: a small Ko-fi button under the maker's tag (and the cup has a rim now). <!-- no-announce -->
 
 ## 0.5.13
 - Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
