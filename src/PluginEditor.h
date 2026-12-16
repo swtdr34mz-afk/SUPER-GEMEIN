@@ -309,6 +309,7 @@ private:
     struct Zoom { juce::Rectangle<float> area; juce::String title; float x, y; };
     std::vector<Zoom> zooms;
     juce::Image tag;
+    swtd::KofiButton kofi;   /* centred under the maker's tag */
     Knob *knob(std::function<int()> t, const char *label, float x, float y, float d, sg_art::Tone tone);
     Fader *fader(std::function<int()> t, const char *label, float x, float y, float len, sg_art::Tone tone, bool slate = false, const char *alt = "");
     Toggle *toggle(std::function<int()> t, float x, float y, int n, bool vertical, std::vector<juce::String> names, bool slate = false);

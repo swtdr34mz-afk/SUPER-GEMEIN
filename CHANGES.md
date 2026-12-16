@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- New: a small Ko-fi button under the maker's tag (and the cup has a rim now). <!-- no-announce -->
 
 ## 0.5.14
 - Look: the Ko-fi cup has a rim now. <!-- no-announce -->
