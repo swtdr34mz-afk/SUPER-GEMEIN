@@ -1273,7 +1273,7 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     float bend = u->bendv * bendr + (trig == LT_ON ? v->at * p[MP_BEND_DDS] * 12.0f : 0.0f);
     float base = v->pitch + v->uoff + 12.0f * ((float)(int)pc[MP_OCTAVE] - 2.0f) + uc_transpose(u->p[P_TRANSPOSE])
                  + uc_fine(u->ps[P_FINE]) / 100.0f + uc_semi7(u->ps[P_PDETUNE]) + (m ? uc_semi7(u->ps[P_LDETUNE]) : 0.0f)
-                 + (v->note >= 0 ? u->nbend[v->note & 127] : 0.0f) + vk->cents * 0.01f;   /* (VCM) */
+                 + (v->note >= 0 ? u->nbend[v->note & 127] : 0.0f) + swtd_vcm_cents(vk, v->note >= 0 ? (float)v->note : 60.0f) * 0.01f;   /* (VCM) */
     float perf = bend + v->rib + v->l2 * p[MP_L2_DDS] * p[MP_L2_DDS] * 12.0f;
     float dml = clampf(p[MP_DM_LFO1] + dd[DD_DMLFO1], 0, 1);
     float pm_e = p[MP_DM_ENV1] * p[MP_DM_ENV1] * 36.0f * e1b;
