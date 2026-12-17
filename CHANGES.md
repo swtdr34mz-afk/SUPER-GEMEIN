@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.5.18
 - Sound: a warmer filter - its first stage a hair lopsided like a real transistor pair (a touch of 2nd harmonic), and the lows thin a little less when the resonance goes up.
 - Sound: a fuller SUPER swarm - the six sisters a little louder against the centroid and spread a little further.
 - Sound: more headroom before the output stage, so full chords and pads breathe instead of being pressed down by the limiter.
