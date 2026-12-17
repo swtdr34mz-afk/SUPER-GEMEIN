@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 0.5.17
 - Mac: the download now comes with an installer (.pkg) that puts VST3, AU and the app in place, no extra steps.
 
 ## 0.5.16
