@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Windows: no longer needs the Visual C++ runtime installed – fixes the plugin not showing up in some DAWs (e.g. Ableton Live on Windows 10). <!-- no-announce -->
 
 ## 0.5.18
 - Sound: a warmer filter - its first stage a hair lopsided like a real transistor pair (a touch of 2nd harmonic), and the lows thin a little less when the resonance goes up.
