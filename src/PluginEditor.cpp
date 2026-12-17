@@ -827,11 +827,7 @@ Panel::Panel(SgProcessor &p) : proc(p)
     relocate();
     proc.keyboardState.addListener(this);
     tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
-    {   /* Ko-fi: centred under the tag (which ends at x 1930, 20 high at y 40), on the subtitle's height */
-        const float tw = tag.isValid() ? 20.0f * (float)tag.getWidth() / (float)tag.getHeight() : 120.0f;
-        kofi.setBounds(juce::Rectangle<int>(22, 22).withCentre(juce::Point<int>((int)(1930.0f - tw * 0.5f), 77)));
-        addAndMakeVisible(kofi);
-    }
+    /* (the "?" and the Ko-fi cup: the editor places them as a pair, centred under the tag - SgEditor::resized) */
     startTimerHz(30);
 }
 Panel::~Panel() { stopTimer(); proc.keyboardState.removeListener(this); }
@@ -939,7 +935,7 @@ void Panel::buildRow(int m)
     text(892, y0 - 1, "DETUNE", 8.0f, 1); text(930, y0 - 1, "WAVE", 8.0f, 1);
     fader(LS(MP_DETUNE, MP_DRIFT), "PW", 892, fy, fl, dk, false, "DRIFT");
     fader(L(MP_PWM), "PWM", 930, fy, fl, tn);
-    toggle(L(MP_PWM_SRC), 976, y0 + 62, 3, true, { "ENV 1", "LFO 1", "MANUAL" });
+    toggle(L(MP_PWM_SRC), 968, y0 + 62, 3, true, { "ENV 1", "LFO 1", "MANUAL" });
     fader(L(MP_XMOD), "CROSS MOD", 1042, fy, fl, dk, false, "RING MOD");
     /* the OSCILLATORS (on their slate fields) */
     {
@@ -987,7 +983,7 @@ void Panel::buildRow(int m)
     /* the VCA */
     toggle(L(MP_DYN), 1878, y0 + 40, 3, true, { "ON", "1/2", "OFF" });
     text(1890, y0 + 76, "DYNAMICS", 8.5f, 1);
-    toggle(L(MP_VCA_SRC), 1878, y0 + 110, 3, true, { "~gr", "~g", "ENV 2" });
+    toggle(L(MP_VCA_SRC), 1870, y0 + 110, 3, true, { "~gr", "~g", "ENV 2" });
     fader(L(MP_VCA_LEVEL), "ENV LEVEL", 1940, fy, fl, dk);
     fader(L(MP_VCA_LFO1), "LFO 1", 1992, fy, fl, tn);
     fader(L(MP_VCA_DDS2), "DDS 2", 2030, fy, fl, tn);
@@ -1154,16 +1150,16 @@ void Panel::build()
         auto *on = button(false, "ARP ON", 858, by, [this, toggleParam] { toggleParam(lp(MP_A_ON)); });
         on->led1 = [this] { return proc.value(lp(MP_A_ON)) > 0.5f ? 1.0f : 0.0f; };
         text(858, 456, "ON", 8.5f);
-        auto *cd = knob([this] { return lp(MP_A_DIV); }, "CLK DIV", 942, by + 2, 30, sg_art::WHITE);
+        auto *cd = knob([this] { return lp(MP_A_DIV); }, "CLK DIV", 934, by + 2, 30, sg_art::WHITE);
         cd->rotary = true; cd->sweep = 0.7f;
         static const char *const CD[8] = { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T" };
         for (int i = 0; i < 8; i++) {
-            float a = -0.7f * PI + 1.4f * PI * (float)i / 7.0f, lx = 942.0f + std::sin(a) * 27.0f, ly = by + 2.0f - std::cos(a) * 27.0f;
+            float a = -0.7f * PI + 1.4f * PI * (float)i / 7.0f, lx = 934.0f + std::sin(a) * 27.0f, ly = by + 2.0f - std::cos(a) * 27.0f;
             ledAt([this, i] { return (int)std::lround(proc.value(lp(MP_A_DIV))) == i ? 1.0f : 0.0f; }, lx, ly, 2.0f);
-            float tx = 942.0f + std::sin(a) * 40.0f, ty = by + 2.0f - std::cos(a) * 38.0f;
+            float tx = 934.0f + std::sin(a) * 40.0f, ty = by + 2.0f - std::cos(a) * 38.0f;
             text(tx, ty, CD[i], 7.0f, std::sin(a) < -0.2f ? 2 : std::sin(a) > 0.2f ? 0 : 1);
         }
-        text(942, 538, "CLK DIV", 8.0f);
+        text(934, 538, "CLK DIV", 8.0f);
         auto *sy = button(false, "SYNC", 1018, by, [this, toggleParam] { if (shift) { shift = false; message("EXT CLK: THE HOST'S CLOCK"); } else toggleParam(lp(MP_A_SYNC)); });
         sy->led1 = [this] { return proc.value(lp(MP_A_SYNC)) > 0.5f ? 1.0f : 0.0f; };
         text(1018, 456, "SYNC", 8.5f);
@@ -1199,7 +1195,7 @@ void Panel::build()
         }
         text(1122, 456, "MODE", 8.5f);
         text(1122, 534, "LOAD", 7.5f, 1, 2);
-        auto *rec = button(true, "SEQ REC", 1212, by, [this] {
+        auto *rec = button(true, "SEQ REC", 1220, by, [this] {
             if (shift) { shift = false; message("STORE: SAVE THE PERFORMANCE (CLICK THE WINDOW)"); return; }
             int m = sel();
             int now = proc.seqRecStep[m].load();
@@ -1207,8 +1203,8 @@ void Panel::build()
             message(now >= 0 ? "SEQ REC OFF" : "SEQ REC: PLAY THE STEPS");
         });
         rec->led1 = [this] { return proc.seqRecStep[sel()].load() >= 0 ? ((blinkPhase / 5) % 2 ? 1.0f : 0.2f) : 0.0f; };
-        texts.push_back({ M(1212, 456), "SEQ REC", 8.5f, 1, 4 });
-        text(1212, 534, "STORE", 7.5f, 1, 2);
+        texts.push_back({ M(1220, 456), "SEQ REC", 8.5f, 1, 4 });
+        text(1220, 534, "STORE", 7.5f, 1, 2);
         auto *tr = button(false, "TRACK", 1256, by, [this] { seqTrack = (seqTrack + 1) % 5; static const char *const T[5] = { "STEP", "SLIDE", "ACCENT", "REST", "LENGTH" }; message(juce::String("TRACK: ") + T[seqTrack]); });
         tr->leds = 0;
         static const char *const TR[5] = { "STEP", "SLIDE", "ACCENT", "REST", "LENGTH" };
@@ -1297,7 +1293,7 @@ void Panel::build()
         d->mirror = DSm(MP_L2_DELAY);
         scales.push_back({ d, "0", "5s", false });
         text(212, 770, "DELAY", 8.5f);
-        auto *dt = toggle(DS(MP_DEST), 284, 734, 3, true, { "DDS 2", "1+2", "DDS 1" });
+        auto *dt = toggle(DS(MP_DEST), 274, 734, 3, true, { "DDS 2", "1+2", "DDS 1" });
         dt->mirror = DSm(MP_DEST);
         toggle([] { return P_SEL_DEST; }, 338, 734, 3, true, {});
         text(351, 721, "UPPER", 7.5f, 0); text(351, 734, "LOWER", 7.5f, 0); text(351, 747, "BOTH", 7.5f, 0);
@@ -1307,7 +1303,7 @@ void Panel::build()
         text(32, 888, "AT>BEND", 6.5f, 1, 2);
         const float fy = 813.0f, fl = 66.0f;
         auto mk = [&](int p, const char *lab, float x, Tone t) { auto *f = fader(DS(p), lab, x, fy, fl, t); f->mirror = DSm(p); };
-        mk(MP_L2_RMOD, "LFO2 RATE", 104, sg_art::DARK);
+        mk(MP_L2_RMOD, "LFO2 RATE", 112, sg_art::DARK);
         mk(MP_L2_DDS, "DDS", 156, sg_art::WHITE);
         mk(MP_L2_VCF, "VCF", 194, sg_art::WHITE);
         mk(MP_L2_VCA, "VCA", 232, sg_art::WHITE);
@@ -1969,19 +1965,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
             else print(g, s, { x - 14.0f, y - 6.0f, 28.0f, 12.0f }, 7.5f, juce::Justification::centred, ink);
         }
     }
-    /* the print: a centred name gets only the room to its neighbours on the same line (squeezed, never over them) */
-    auto room = [this](const Text &t) {      /* (a short neighbour leaves more: each keeps at least half the way) */
-        float m = 1.0e6f;
-        for (auto &o : texts) {
-            if (&o == &t || o.s.isEmpty() || o.just == 3) continue;
-            if (std::abs(o.at.y - t.at.y) > 0.8f * juce::jmax(printSize(o.size), printSize(t.size))) continue;
-            float d = std::abs(o.at.x - t.at.x);
-            if (d < 0.5f) continue;
-            float ow = juce::jmin(d, printWidth(o.s, o.size) + 6.0f);
-            m = juce::jmin(m, 2.0f * (d - 0.5f * ow) - 8.0f);
-        }
-        return m;
-    };
+    /* the print: a centred name gets only the room to its neighbours on the same line (textWidth: squeezed, never over them) */
     auto onSlateP = [this](juce::Point<float> p) {
         for (auto &sl : slates) if (sl.contains(p)) return true;
         for (auto &b : boxes) if (b.slate && b.r.contains(p)) return true;
@@ -1995,12 +1979,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
         if (s == "SEQ REC") {                                     /* (its red dot) */
             g.setColour(C_RED); g.fillEllipse(t.at.x - printWidth(s, t.size) * 0.5f - 8.0f, t.at.y - 2.5f, 5.0f, 5.0f);
         }
-        float tw = printWidth(s, t.size) * (t.style == 2 ? 1.12f : 1.0f) + 6.0f;
-        if (t.just == 1) {
-            tw = juce::jmin(tw, room(t) - 6.0f);
-            for (auto &sl : slates)                               /* (inside a dark field: never over its edge) */
-                if (sl.contains(t.at)) tw = juce::jmin(tw, 2.0f * juce::jmin(t.at.x - sl.getX(), sl.getRight() - t.at.x) - 12.0f);
-        }
+        float tw = textWidth(t);
         if (t.style == 2) {                                       /* a second function: printed in the accent, no box */
             juce::Rectangle<float> box(t.at.x - tw * 0.5f, t.at.y - t.size, tw, t.size * 2.0f);
             print(g, s, box, t.size, juce::Justification::centred, onSlateP(t.at) ? Colour(0xff8fe6f2) : Colour(0xff0f8fa3), true);
@@ -2067,13 +2046,31 @@ void Panel::paint(juce::Graphics &g)
 }
 
 /* every printed label's box, as the face prints it; every control's (for the check that nothing sits on anything) */
+/* the width a name is printed in: its own, but a centred one only up to its neighbours on the same line (a short
+ * neighbour leaves more) and never over the edge of a dark field it stands in - the paint and the check alike */
+float Panel::textWidth(const Text &t) const
+{
+    float tw = printWidth(t.s, t.size) * (t.style == 2 ? 1.12f : 1.0f) + 6.0f;
+    if (t.just != 1) return tw;
+    for (auto &o : texts) {
+        if (&o == &t || o.s.isEmpty() || o.just == 3) continue;
+        if (std::abs(o.at.y - t.at.y) > 0.8f * juce::jmax(printSize(o.size), printSize(t.size))) continue;
+        float d = std::abs(o.at.x - t.at.x);
+        if (d < 0.5f) continue;
+        float ow = juce::jmin(d, printWidth(o.s, o.size) + 6.0f);
+        tw = juce::jmin(tw, 2.0f * (d - 0.5f * ow) - 14.0f);
+    }
+    for (auto &sl : slates)
+        if (sl.contains(t.at)) tw = juce::jmin(tw, 2.0f * juce::jmin(t.at.x - sl.getX(), sl.getRight() - t.at.x) - 12.0f);
+    return tw;
+}
 std::vector<std::pair<juce::Rectangle<float>, juce::String>> Panel::printBoxes() const
 {
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> v;
     for (auto &t : texts) {
         if (t.s.isEmpty()) continue;
         if (t.just == 3) { v.push_back({ { t.at.x - 5.5f, t.at.y - 3.5f, 11.0f, 7.0f }, t.s }); continue; }
-        float tw = printWidth(t.s, t.size), th = t.size * FS * 0.78f;
+        float tw = textWidth(t) - 6.0f, th = printSize(t.size) * FS * 0.78f;
         float x = t.just == 1 ? t.at.x - tw * 0.5f : t.just == 2 ? t.at.x - tw - 3.0f : t.at.x + 3.0f;
         v.push_back({ { x, t.at.y - th * 0.5f, tw, th }, t.s });
     }
@@ -2155,6 +2152,8 @@ SgEditor::SgEditor(SgProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
        editor on their own and would otherwise overwrite it with their minimum */
     const float s = juce::jlimit(0.35f, 1.5f, proc.uiScale.load());
     addAndMakeVisible(panel);
+    help.withZoom();
+    addAndMakeVisible(help);
     zoom.setSections(panel.zoomSections());
     setResizable(true, true);
     getConstrainer()->setFixedAspectRatio((double)sg_ui::Panel::W / sg_ui::Panel::H);
@@ -2184,6 +2183,13 @@ void SgEditor::resized()
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
     float s = (float)getWidth() / (float)sg_ui::Panel::W;
+    /* the "?" and beside it the Ko-fi cup, as a pair centred under the maker's tag, on the subtitle's height */
+    {
+        const float W = (float)sg_ui::Panel::W, H = (float)sg_ui::Panel::H, d = 22.0f, gap = 8.0f;
+        const float cx = panel.tagCentreX();
+        help.kofiNear((d + gap) / d, 0.0f);
+        help.place((cx - (d + gap) * 0.5f) / W, 77.0f / H, d / W);
+    }
     zoom.resized();
     if (ready) proc.uiScale.store(s);
 }
