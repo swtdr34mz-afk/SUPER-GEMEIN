@@ -1849,7 +1849,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
     const float px = 1.0f / juce::jmax(0.5f, density);   /* (one screen pixel, in panel units) */
     /* the white powder-coated steel: its colour, the coat thicker and thinner, the slate print on it, the coat's
        fine orange-peel over all of it (the print is under the clear top of the coat), the lamp's fall-off */
-    g.setColour(Colour(0xffe9e7e1));
+    g.setColour(Colour(0xffe4ddcc));    /* (eggshell: a creamy white that does not glare in a dark room) */
     g.fillRect(face);
     sg_art::coatPatches(g, face);
     juce::uint32 sd = 3;
@@ -1859,7 +1859,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
     sg_art::lampFalloff(g, face);
     /* the framed sections */
     for (auto &t : tiles) {
-        g.setColour(Colour(0xffffffff).withAlpha(0.22f)); g.fillRoundedRectangle(t.r, 5.0f);
+        g.setColour(Colour(0xfff6f1e4).withAlpha(0.16f)); g.fillRoundedRectangle(t.r, 5.0f);   /* (a hair lighter than the coat, same cream) */
         g.setColour(Colour(0xff000000).withAlpha(0.10f)); g.drawRoundedRectangle(t.r.translated(0.6f, 0.9f), 5.0f, 1.3f);
         g.setColour(C_INK.withAlpha(0.42f)); g.drawRoundedRectangle(t.r, 5.0f, 1.0f);
     }
