@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Sound: a warmer filter - its first stage a hair lopsided like a real transistor pair (a touch of 2nd harmonic), and the lows thin a little less when the resonance goes up.
+- Sound: a fuller SUPER swarm - the six sisters a little louder against the centroid and spread a little further.
 - Sound: more headroom before the output stage, so full chords and pads breathe instead of being pressed down by the limiter.
 - Look: a creamy eggshell panel with a fine satin coat, nearly new; bigger, clearer print everywhere, second functions without boxes, a little more room between the controls.
 - New: a ? button under the logo, beside the Ko-fi cup: the manual and tooltips on or off.
