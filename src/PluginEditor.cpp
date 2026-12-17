@@ -43,22 +43,36 @@ UiResources::~UiResources()
 }
 
 /* the print: a slightly condensed grotesk, as the panel's (a hair off its place, its ink a little uneven) */
+/* the print's size in one place (the arturia-like readability): small print grows most, a name never under 10 */
+static float printSize(float size) { return size < 12.0f ? juce::jmax(10.0f, size * 1.32f) : size; }
 static void print(juce::Graphics &g, const juce::String &s, juce::Rectangle<float> r, float size, juce::Justification j, Colour c, bool bold = false)
 {
     auto &F = Fonts::get();
+    const float grown = printSize(size);
+    r = r.withSizeKeepingCentre(r.getWidth(), juce::jmax(r.getHeight(), grown * 1.3f));
+    size = grown;
     juce::Graphics::ScopedSaveState ss(g);
     const float cx = j.testFlags(juce::Justification::left) ? r.getX() : j.testFlags(juce::Justification::right) ? r.getRight() : r.getCentreX();
     g.addTransform(juce::AffineTransform::scale(0.9f, 1.0f, cx, r.getCentreY()));
     auto rr = r.withX(cx - (cx - r.getX()) / 0.9f).withWidth(r.getWidth() / 0.9f);
     auto f = bold ? F.heading(size) : F.label(size);
     const float w = juce::GlyphArrangement::getStringWidth(f, s);
-    if (w > rr.getWidth() + 2.0f && w > 0.0f) f = f.withHorizontalScale(juce::jmax(0.68f, (rr.getWidth() + 2.0f) / w));   /* (squeezed into its place, not over its neighbour) */
+    if (w > rr.getWidth() + 2.0f && w > 0.0f) {   /* (squeezed into its place, not over its neighbour; then a hair smaller, never cut) */
+        float k = (rr.getWidth() + 2.0f) / w;
+        if (k < 0.72f) {
+            float h = juce::jmax(size / 1.32f, size * k / 0.72f);
+            f = bold ? F.heading(h) : F.label(h);
+            k = juce::jmin(1.0f, (rr.getWidth() + 2.0f) / juce::GlyphArrangement::getStringWidth(f, s));
+        }
+        f = f.withHorizontalScale(juce::jmax(0.6f, k));
+    }
     g.setFont(f);
     g.setColour(c);
-    g.drawText(s, rr, j, false);
+    g.drawFittedText(s, rr.toNearestInt().expanded(2, 0), j, 1, 0.55f);   /* (fitted: squeezed, never cut) */
 }
 static float printWidth(const juce::String &s, float size)
 {
+    size = printSize(size);
     return juce::GlyphArrangement::getStringWidth(Fonts::get().label(size), s) * 0.9f;
 }
 
@@ -906,9 +920,9 @@ void Panel::buildRow(int m)
     };
     /* LFO 1 */
     ledAt([this] { return 0.5f + 0.5f * proc.lfo1[sel()].load(); }, 404, y0 + 8, 2.6f);
-    fader(L(MP_L1_RATE), "RATE", 438, fy, fl, tn);
-    fader(L(MP_L1_DELAY), "DELAY", 476, fy, fl, tn);
-    fader(LS(MP_L1_PHASE, MP_L1_PHASE), "LR PHASE", 516, fy, fl, tn, false, "SPREAD");
+    fader(L(MP_L1_RATE), "RATE", 428, fy, fl, tn);
+    fader(L(MP_L1_DELAY), "DELAY", 466, fy, fl, tn);
+    fader(LS(MP_L1_PHASE, MP_L1_PHASE), "LR PHASE", 520, fy, fl, tn, false, "SPREAD");
     {
         auto *w = knob(L(MP_L1_WAVE), "LFO 1 WAVE", 586, y0 + 38, 28, tn);
         w->rotary = true; w->sweep = 0.62f;
@@ -974,9 +988,9 @@ void Panel::buildRow(int m)
     toggle(L(MP_DYN), 1878, y0 + 40, 3, true, { "ON", "1/2", "OFF" });
     text(1890, y0 + 76, "DYNAMICS", 8.5f, 1);
     toggle(L(MP_VCA_SRC), 1878, y0 + 110, 3, true, { "~gr", "~g", "ENV 2" });
-    fader(L(MP_VCA_LEVEL), "ENV LEVEL", 1946, fy, fl, dk);
-    fader(L(MP_VCA_LFO1), "LFO 1", 1986, fy, fl, tn);
-    fader(L(MP_VCA_DDS2), "DDS 2", 2024, fy, fl, tn);
+    fader(L(MP_VCA_LEVEL), "ENV LEVEL", 1940, fy, fl, dk);
+    fader(L(MP_VCA_LFO1), "LFO 1", 1992, fy, fl, tn);
+    fader(L(MP_VCA_DDS2), "DDS 2", 2030, fy, fl, tn);
     /* the ENVELOPES (on their slate fields) */
     toggle(L(MP_E1_KTRK), 2072, y0 + 40, 3, true, { "ON", "1/2", "OFF" }, true);
     text(2084, y0 + 74, "KEYTRACK", 8.0f, 1, 1);
@@ -1128,12 +1142,12 @@ void Panel::build()
         }
         text(668, 456, "MODE", 8.5f);
         text(668, 534, "U. SIZE", 7.5f, 1, 2);
-        auto *u = button(false, "UNISON", 758, by, [this, toggleParam] { toggleParam(lp(MP_V_UNI)); });
+        auto *u = button(false, "UNISON", 756, by, [this, toggleParam] { toggleParam(lp(MP_V_UNI)); });
         u->led1 = [this] { return proc.value(lp(MP_V_UNI)) > 0.5f ? 1.0f : 0.0f; };
-        text(758, 456, "UNISON", 8.5f);
-        auto *bi = button(false, "BINAURAL", 802, by, [this, toggleParam] { toggleParam(lp(MP_V_BIN)); });
+        text(756, 456, "UNISON", 8.5f);
+        auto *bi = button(false, "BINAURAL", 808, by, [this, toggleParam] { toggleParam(lp(MP_V_BIN)); });
         bi->led1 = [this] { return proc.value(lp(MP_V_BIN)) > 0.5f ? 1.0f : 0.0f; };
-        text(802, 456, "BINAURAL", 8.0f, 1, 2);
+        text(808, 456, "BINAURAL", 8.0f, 1, 2);
     }
     head("ARPEGGIATOR / SEQUENCER", 828, 1330, 428);
     {
@@ -1865,10 +1879,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
     }
     g.setColour(C_INK.withAlpha(0.35f)); g.fillRect(18.0f, 110.0f, 1924.0f, 1.0f);
     /* the strip's frames */
-    for (auto &b : boxes) {
-        if (b.slate) continue;
-        g.setColour(C_INK.withAlpha(0.75f)); g.drawRect(b.r, 0.9f);
-    }
+    /* (the strip's frames left out: the parts stand on the coat on their own) */
     /* the headers: a red rule, the name in its gap */
     for (auto &h : heads) {
         float tw = printWidth(h.title, 11.0f) + 12.0f, cx = (h.x0 + h.x1) * 0.5f;
@@ -1912,7 +1923,7 @@ void Panel::paintFace(juce::Graphics &g, float density)
             print(g, pw ? "A" : "0", { t.getX() - 26.0f, t.getBottom() - 6.0f, 14.0f, 12.0f }, 7.5f, juce::Justification::centredRight, ink);
             if (lev) {
                 float y0 = t.getBottom() - t.getHeight() * 0.631f;
-                print(g, "0dB", { t.getX() - 30.0f, y0 - 6.0f, 18.0f, 12.0f }, 7.0f, juce::Justification::centredRight, ink);
+                print(g, "0dB", { t.getX() - 35.0f, y0 - 6.0f, 21.0f, 12.0f }, 7.0f, juce::Justification::centredRight, ink);
             }
         } else {
             print(g, "0", { t.getX() - 30.0f, t.getCentreY() - 6.0f, 10.0f, 12.0f }, 7.5f, juce::Justification::centredRight, ink);
@@ -1958,7 +1969,24 @@ void Panel::paintFace(juce::Graphics &g, float density)
             else print(g, s, { x - 14.0f, y - 6.0f, 28.0f, 12.0f }, 7.5f, juce::Justification::centred, ink);
         }
     }
-    /* the print */
+    /* the print: a centred name gets only the room to its neighbours on the same line (squeezed, never over them) */
+    auto room = [this](const Text &t) {      /* (a short neighbour leaves more: each keeps at least half the way) */
+        float m = 1.0e6f;
+        for (auto &o : texts) {
+            if (&o == &t || o.s.isEmpty() || o.just == 3) continue;
+            if (std::abs(o.at.y - t.at.y) > 0.8f * juce::jmax(printSize(o.size), printSize(t.size))) continue;
+            float d = std::abs(o.at.x - t.at.x);
+            if (d < 0.5f) continue;
+            float ow = juce::jmin(d, printWidth(o.s, o.size) + 6.0f);
+            m = juce::jmin(m, 2.0f * (d - 0.5f * ow) - 8.0f);
+        }
+        return m;
+    };
+    auto onSlateP = [this](juce::Point<float> p) {
+        for (auto &sl : slates) if (sl.contains(p)) return true;
+        for (auto &b : boxes) if (b.slate && b.r.contains(p)) return true;
+        return false;
+    };
     for (auto &t : texts) {
         if (t.s.isEmpty()) continue;
         Colour c = t.style == 1 ? C_WHITE : t.style == 3 ? C_RED : t.style == 4 ? C_DIM : C_INK;
@@ -1967,11 +1995,15 @@ void Panel::paintFace(juce::Graphics &g, float density)
         if (s == "SEQ REC") {                                     /* (its red dot) */
             g.setColour(C_RED); g.fillEllipse(t.at.x - printWidth(s, t.size) * 0.5f - 8.0f, t.at.y - 2.5f, 5.0f, 5.0f);
         }
-        float tw = printWidth(s, t.size) + 6.0f;
-        if (t.style == 2) {                                       /* an inverse label: white on a slate box */
-            juce::Rectangle<float> box(t.at.x - tw * 0.5f, t.at.y - t.size * 0.62f, tw, t.size * 1.25f);
-            g.setColour(C_SLATE); g.fillRect(box);
-            print(g, s, box, t.size, juce::Justification::centred, C_WHITE);
+        float tw = printWidth(s, t.size) * (t.style == 2 ? 1.12f : 1.0f) + 6.0f;
+        if (t.just == 1) {
+            tw = juce::jmin(tw, room(t) - 6.0f);
+            for (auto &sl : slates)                               /* (inside a dark field: never over its edge) */
+                if (sl.contains(t.at)) tw = juce::jmin(tw, 2.0f * juce::jmin(t.at.x - sl.getX(), sl.getRight() - t.at.x) - 12.0f);
+        }
+        if (t.style == 2) {                                       /* a second function: printed in the accent, no box */
+            juce::Rectangle<float> box(t.at.x - tw * 0.5f, t.at.y - t.size, tw, t.size * 2.0f);
+            print(g, s, box, t.size, juce::Justification::centred, onSlateP(t.at) ? Colour(0xff8fe6f2) : Colour(0xff0f8fa3), true);
             continue;
         }
         juce::Rectangle<float> r = t.just == 1 ? juce::Rectangle<float>(t.at.x - tw * 0.5f, t.at.y - t.size, tw, t.size * 2.0f)

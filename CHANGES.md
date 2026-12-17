@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Look: a creamy eggshell panel with a fine satin coat, nearly new; bigger, clearer print everywhere, second functions without boxes, a little more room between the controls.
 
 ## 0.5.16
 - Sound: VCM key follow - each voice card now also has its own slight tuning scale, spot on at middle C and a few cents sharp or flat towards the ends of the keyboard, like the expo converters of real voice cards. <!-- no-announce -->
