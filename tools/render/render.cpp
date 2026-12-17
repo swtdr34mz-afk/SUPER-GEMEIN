@@ -61,6 +61,11 @@ int main(int argc, char **argv)
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();
         juce::FileOutputStream os(f);
+        if (std::getenv("SG_EDITOR") != nullptr) {   /* (the whole window: the "?" and the Ko-fi cup over the panel too) */
+            ed.setSize(sg_ui::Panel::W, sg_ui::Panel::H);
+            panel.setTransform({});
+            img = ed.createComponentSnapshot(ed.getLocalBounds(), true, scale);
+        }
         juce::PNGImageFormat png;
         if (!png.writeImageToStream(img, os)) { std::cerr << "could not write " << out << "\n"; return 1; }
         {   /* (the window closed and opened again) */

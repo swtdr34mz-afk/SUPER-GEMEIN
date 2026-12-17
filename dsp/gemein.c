@@ -1005,14 +1005,16 @@ void sg_seq_clear(sg_t *u, int m) { seq_empty(&u->layer[m & 1].seq); }
 static inline float core_tick(core_t *c, float x, float a, float k, int comp)
 {
     float fb = c->y[3];
+    const float kr = k;                                       /* (the RESONANCE knob, 0..1) */
     k *= 4.2f * (1.0f + 1.3f * a);
     c->nz += 0.618034f; if (c->nz > 1.0f) c->nz -= 1.0f;
     x += 2e-5f * c->nz - 1e-5f;                              /* (an analogue noise floor: the resonance starts by itself) */
     float in;
     if (comp) { c->lpf += (fb - c->lpf) * a * 0.2f; in = tanh_f(x * (1.0f + 0.25f * k) - k * (fb - c->lpf)); }
-    else in = tanh_f(x - tanh_f(k * fb * 0.8f) / 0.8f);
+    else in = tanh_f(x * (1.0f + 0.45f * kr) - tanh_f(k * fb * 0.8f) / 0.8f);   /* (warmer: the lows thin less) */
     c->x0 = in;
-    c->y[0] += a * (in - c->t[0]); c->t[0] = tanh_f(c->y[0]);
+    /* the first stage a hair lopsided, as a real transistor pair: a little 2nd harmonic, the warmth */
+    c->y[0] += a * (in - c->t[0]); c->t[0] = tanh_f(c->y[0] + 0.14f) - tanh_f(0.14f);
     c->y[1] += a * (c->t[0] - c->t[1]); c->t[1] = tanh_f(c->y[1]);
     c->y[2] += a * (c->t[1] - c->t[2]); c->t[2] = tanh_f(c->y[2]);
     c->y[3] += a * (c->t[2] - c->t[3]); c->t[3] = tanh_f(c->y[3]);
@@ -1319,9 +1321,10 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     float det = sup == SU_OFF ? 0.0f : sup == SU_HALF ? pwf * 0.5f : pwf;
     {
         float dp = det > 1e-4f ? fexp2(0.6f * log2f(det)) : 0.0f;   /* (the sisters come in quickly) */
-        q->gc = 1.0f - 0.4f * dp; q->gs = 0.58f * dp;
-        q->gsup = 1.0f / (1.0f + 1.1f * det);
-        for (int k = 0; k < NSUP; k++) q->ratio[k] = 1.0f + SUP_DET[k] * det * det * 0.6f;
+        /* (the swarm fuller: the sisters a little louder against the centroid, spread a little further) */
+        q->gc = 1.0f - 0.45f * dp; q->gs = 0.70f * dp;
+        q->gsup = 1.0f / (1.0f + 1.3f * det);
+        for (int k = 0; k < NSUP; k++) q->ratio[k] = 1.0f + SUP_DET[k] * det * det * 0.70f;
     }
     q->w2 = (int)pc[MP_D2_WAVE];
     q->xmod = q->d2lfo ? 0.0f : clampf(p[MP_XMOD] * p[MP_XMOD] + md[MD_XMOD], 0, 1.5f);
@@ -1741,6 +1744,7 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
         }
         float vol = u->ps[P_VOLUME];
         vol = 1.585f * vol * vol;                              /* (+4 dB at the top, unity at 0.8) */
+        vol *= 0.6f;   /* (headroom, -4.4 dB: a full chord stays clear of the limiter - it was pumping by 2-3 dB on pads) */
         float Lo = mixL * vol, Ro = mixR * vol;
         swtd_out_tick(&u->out, &Lo, &Ro);       /* (warmth, high guard, a limiter riding the gain: chords never distorted, never past -3 dBFS) */
         outl[i] = Lo; outr[i] = Ro;

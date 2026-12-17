@@ -289,6 +289,8 @@ private:
     int shownLayer = -1;
     static constexpr float TWIN_X[2] = { 14.0f, 998.0f }, TWIN_Y = 116.0f, TWIN_LINE = 198.0f, CHIM_Y = 942.0f;
 public:
+    /* the maker's tag's centre (it ends at x 1930, 20 high): where the "?" and the Ko-fi cup sit below it */
+    float tagCentreX() const { return 1930.0f - 0.5f * (tag.isValid() ? 20.0f * (float)tag.getWidth() / (float)tag.getHeight() : 120.0f); }
     /* every printed label's box (for the overlap check) and every control's */
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> printBoxes() const;
     std::vector<std::pair<juce::Rectangle<float>, juce::String>> controlBoxes() const;
@@ -305,11 +307,11 @@ private:
     struct Box { juce::Rectangle<float> r; juce::String title; bool slate = false; };
     std::vector<Box> boxes;                  /* the strip's frames, the slate fields */
     struct Text { juce::Point<float> at; juce::String s; float size; int just; int style; };   /* style: 0 ink, 1 white, 2 inverse box, 3 red */
+    float textWidth(const Text &t) const;
     std::vector<Text> texts;
     struct Zoom { juce::Rectangle<float> area; juce::String title; float x, y; };
     std::vector<Zoom> zooms;
     juce::Image tag;
-    swtd::KofiButton kofi;   /* centred under the maker's tag */
     Knob *knob(std::function<int()> t, const char *label, float x, float y, float d, sg_art::Tone tone);
     Fader *fader(std::function<int()> t, const char *label, float x, float y, float len, sg_art::Tone tone, bool slate = false, const char *alt = "");
     Toggle *toggle(std::function<int()> t, float x, float y, int n, bool vertical, std::vector<juce::String> names, bool slate = false);
@@ -349,6 +351,7 @@ private:
     bool ready = false;
     /* tooltips (the control under the mouse: its name and a short line) and Cmd/Ctrl-click a control: type its value */
     swtd::Tips tips { this, "super-gemein", kTips };
+    swtd::HelpButton help { "super-gemein" };   /* (the manual, tooltips; its Ko-fi cup beside it) */
     swtd::ValueEntry values { this, tips };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SgEditor)
