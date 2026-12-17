@@ -1741,6 +1741,7 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
         }
         float vol = u->ps[P_VOLUME];
         vol = 1.585f * vol * vol;                              /* (+4 dB at the top, unity at 0.8) */
+        vol *= 0.6f;   /* (headroom, -4.4 dB: a full chord stays clear of the limiter - it was pumping by 2-3 dB on pads) */
         float Lo = mixL * vol, Ro = mixR * vol;
         swtd_out_tick(&u->out, &Lo, &Ro);       /* (warmth, high guard, a limiter riding the gain: chords never distorted, never past -3 dBFS) */
         outl[i] = Lo; outr[i] = Ro;
