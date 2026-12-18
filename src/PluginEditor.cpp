@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (SUPER GEMEIN) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
@@ -96,14 +97,14 @@ bool Control::hostMenu(const juce::MouseEvent &e)
 }
 void Control::begin()
 {
-    panel.proc.param(index())->beginChangeGesture();
-    if (mirror) { int m = mirror(); if (m >= 0) panel.proc.param(m)->beginChangeGesture(); }
+    swtd::gestureBegin(panel.proc.param(index()));
+    if (mirror) { int m = mirror(); if (m >= 0) swtd::gestureBegin(panel.proc.param(m)); }
     panel.touched(index());
 }
 void Control::end()
 {
-    panel.proc.param(index())->endChangeGesture();
-    if (mirror) { int m = mirror(); if (m >= 0) panel.proc.param(m)->endChangeGesture(); }
+    swtd::gestureEnd(panel.proc.param(index()));
+    if (mirror) { int m = mirror(); if (m >= 0) swtd::gestureEnd(panel.proc.param(m)); }
 }
 bool Control::changed()
 {
@@ -142,7 +143,7 @@ void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (sg_param_info(index())->kind == PK_CHOICE) {
-        if (w.deltaY != 0) { begin(); setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f)); end(); }
+        if (w.deltaY != 0) { begin(); setValue(value() + ((float) swtd::wheelSteps(this, w))); end(); }
         return;
     }
     begin(); setValue(value() + w.deltaY * 0.05f); end();
@@ -258,7 +259,7 @@ void Toggle::mouseUp(const juce::MouseEvent &) { menuClick = false; dragFrom = -
 void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (spring || std::abs(w.deltaY) < 0.01f) return;
-    throwTo(current() + (w.deltaY > 0 ? -1 : 1));
+    throwTo(current() + ((-swtd::wheelSteps(this, w))));
 }
 
 /* ----------------------------------------------------------------------------------- button --- */
@@ -684,9 +685,9 @@ void Panel::modAmount(float delta, int)
     int i = shift ? P_FINE : modParam();
     if (i < 0) { message("MOD ASSIGN: CHOOSE A MAPPING"); return; }
     auto *pr = proc.param(i);
-    pr->beginChangeGesture();
+    swtd::gestureBegin(pr);
     proc.setValue(i, proc.value(i) + delta);
-    pr->endChangeGesture();
+    swtd::gestureEnd(pr);
     touched(i);
 }
 
