@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
+#include "PatchFolderIO.h"
 #include "BinaryData.h"
 #include <cmath>
 #include <mutex>
@@ -753,6 +754,8 @@ void Panel::presetMenu()
     }
     m.addSeparator();
     m.addItem(10000, "SAVE PERFORMANCE...");
+    m.addItem(900001, "Open preset folder");
+    m.addItem(900002, "Import presets... (.gemein files or a .zip)");
     {
         juce::PopupMenu q;
         int qv = (int)std::lround(proc.value(P_QUALITY));
@@ -770,6 +773,12 @@ void Panel::presetMenu()
     }
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(280), [this](int r) {
         if (r <= 0) return;
+        if (r == 900001) { pfio::open(proc.presetFolder()); return; }
+        if (r == 900002) {
+            auto *pr = &proc;
+            pfio::choose(*this, pr->presetFolder(), ".gemein", "preset", [pr] { pr->loadUserPresets(); });
+            return;
+        }
         if (r >= 900100 && r <= 900104) {
             if (auto *vp = proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
             return;
