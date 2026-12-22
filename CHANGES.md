@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 1.6
 - The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
 ## 1.5
