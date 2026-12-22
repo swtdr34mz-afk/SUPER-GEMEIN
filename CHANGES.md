@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fix: the echo no longer chirps when its TIME is thrown from one end to the other, and the first echo after a program change is in tune at once. <!-- no-announce -->
 
 ## 1.4
 - Fix: dragging a toggle switch writes one clean automation move. <!-- no-announce -->
