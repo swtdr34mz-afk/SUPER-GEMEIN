@@ -15,11 +15,12 @@ else()
     FetchContent_MakeAvailable(juce)
 endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-set(SG_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Render.cpp ${R}/src/Toggle.cpp
+set(SG_SOURCES ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Render.cpp
     ${R}/dsp/gemein.c ${R}/dsp/params.c ${R}/dsp/params_data.c ${R}/dsp/presets.c)
 juce_add_console_app(sg_render PRODUCT_NAME "sg_render")
 juce_add_binary_data(SGRenderData SOURCES
-    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png)
+    ${R}/fonts/FiraSans-SemiBold.ttf ${R}/fonts/FiraSans-Bold.ttf ${R}/fonts/AnonymousPro-Bold.ttf ${R}/res/swtdr34mz-tag.png
+    ${R}/common/toggle/toggle-dark.png)
 target_sources(sg_render PRIVATE render.cpp ${SG_SOURCES})
 target_include_directories(sg_render PRIVATE ${R}/dsp ${R}/src)
 target_compile_definitions(sg_render PRIVATE

@@ -41,7 +41,7 @@ juce::Font Fonts::display(float h) const { return juce::Font(juce::FontOptions(m
 UiResources::UiResources() {}
 UiResources::~UiResources()
 {
-    Fonts::release(); sg_art::releaseCaches(); sg_art::releaseRendered(); sg_art::releaseToggles();
+    Fonts::release(); sg_art::releaseCaches(); sg_art::releaseRendered();
 }
 
 /* the print: a slightly condensed grotesk, as the panel's (a hair off its place, its ink a little uneven) */
@@ -220,12 +220,15 @@ void Fader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetai
 Toggle::Toggle(Panel &p, std::function<int()> t, int n, bool v) : Control(p, std::move(t), {}), positions(n), vertical(v) {}
 void Toggle::paint(juce::Graphics &g)
 {
-    /* the traced chrome switch: washer, hex nut, threaded bushing, the lever thrown */
+    /* a real miniature toggle, modelled as a solid (common/SwtdToggle.h) */
     auto b = getLocalBounds().toFloat();
     int v = spring ? 1 + sprung : (int)std::lround(value());
     int pos = spring ? v : positions - 1 - juce::jlimit(0, positions - 1, v);
-    const int variant = (int)(((juce::uint32)(getX() * 73856093) ^ (juce::uint32)(getY() * 19349663)) % 3u);
-    sg_art::toggleTraced(g, b.getCentre(), 1.3f, pos, positions, variant, !vertical);
+    const int variant = (int)((((juce::uint32)getX() * 73856093u) ^ ((juce::uint32)getY() * 19349663u)) >> 7);
+    float lx, ly, lz;
+    sg_art::lightVector(lx, ly, lz);                                               /* (the scene's lamp: the shadow falls away from it) */
+    sheet->load(BinaryData::toggledark_png, BinaryData::toggledark_pngSize);
+    sheet->draw(g, b.getCentre(), 1.0f, swtd::ToggleSheet::way(pos, positions, vertical), variant, lx > 0.1f, ly > 0.1f);
 }
 void Toggle::throwTo(int pos)
 {
@@ -1662,7 +1665,7 @@ void Panel::applyLight(const sg_art::Light &l, bool render)
 {
     sg_art::setLight(l);
     if (render) {
-        sg_art::releaseRendered(); sg_art::releaseToggles();
+        sg_art::releaseRendered();
         background = juce::Image();
         backgroundScale = 0.0f;
     }
