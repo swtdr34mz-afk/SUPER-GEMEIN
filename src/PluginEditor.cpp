@@ -247,6 +247,7 @@ void Toggle::mouseDown(const juce::MouseEvent &e)
     if (pos == cur)
         pos = positions == 2 ? 1 - cur : cur == 1 ? (f < 0.5f ? 0 : 2) : 1;
     dragFrom = pos;
+    begin();                                 /* (one gesture from the press to the release) */
     throwTo(pos);
 }
 void Toggle::mouseDrag(const juce::MouseEvent &e)
@@ -255,7 +256,7 @@ void Toggle::mouseDrag(const juce::MouseEvent &e)
     const int d = vertical ? e.getDistanceFromDragStartY() : e.getDistanceFromDragStartX();
     if (std::abs(d) >= 10) throwTo(dragFrom + (d > 0 ? 1 : -1) * (positions == 2 ? 1 : 1 + std::abs(d) / 30));
 }
-void Toggle::mouseUp(const juce::MouseEvent &) { menuClick = false; dragFrom = -1; if (spring) { sprung = 0; repaint(); } }
+void Toggle::mouseUp(const juce::MouseEvent &) { if (dragFrom >= 0) end(); menuClick = false; dragFrom = -1; if (spring) { sprung = 0; repaint(); } }
 void Toggle::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (spring || std::abs(w.deltaY) < 0.01f) return;
