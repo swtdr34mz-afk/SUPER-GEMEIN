@@ -15,6 +15,7 @@
 #include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
+#include "../common/swtd_delay.h"
 
 #define PI_F 3.14159265f
 #define NV 20                    /* voices per layer (SINGLE: all of them; DUAL, SPLIT: ten) */
@@ -349,7 +350,7 @@ typedef struct {
     /* the effects */
     float *dl[2];
     int dlen, dw;
-    float dtime, dfbs, dled, dlp[2], dhp[2], wow, wseed;
+    float dtime, ddip, dfbs, dled, dlp[2], dhp[2], wow, wseed;
     int freeze;
     float *ch[2];
     int clen, cw;
@@ -454,7 +455,7 @@ static void fx_alloc(layer_t *L, float sr)
         L->ch[c] = (float *)calloc((size_t)L->clen, sizeof(float));
     }
     L->dw = L->cw = 0;
-    L->dtime = 0.3f * sr;
+    L->dtime = 0.3f * sr; L->ddip = 1.0f;
 }
 static void fx_clear(layer_t *L)
 {
@@ -1516,7 +1517,7 @@ static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, i
 {
     if (!L->dl[0]) return;
     float target = clampf(secs, 0.001f, DL_MAX_S - 0.05f) * sr;
-    L->dtime += (target - L->dtime) * (1.0f / (0.08f * sr));
+    const float dgain = swtd_dl_move(&L->dtime, &L->ddip, target, 1.0f / (0.08f * sr), 1.0f, sr);   /* (a jump dips and is there: no chirp, no bent echo) */
     /* a slow drift of the read point, as the hardware's: a few tenths of a millisecond, the repeats alive */
     L->wseed = L->wseed * 0.9999f + 0.0001f * sinf(L->wow * 2.0f * PI_F * 0.37f);
     L->wow += 1.0f / sr; if (L->wow > 1000.0f) L->wow -= 1000.0f;
@@ -1528,7 +1529,7 @@ static void delay_tick(layer_t *L, float secs, float fb, float send, float sr, i
         int i0 = (int)pos; float fr = pos - (float)i0;
         if (i0 >= L->dlen) i0 -= L->dlen;
         int i1 = i0 + 1 >= L->dlen ? 0 : i0 + 1;
-        o[c] = L->dl[c][i0] + (L->dl[c][i1] - L->dl[c][i0]) * fr;
+        o[c] = (L->dl[c][i0] + (L->dl[c][i1] - L->dl[c][i0]) * fr) * dgain;
     }
     float fbk = L->freeze ? 1.0f : clampf(fb, 0, 1);
     float in[2] = { *l * send, *r * send };
