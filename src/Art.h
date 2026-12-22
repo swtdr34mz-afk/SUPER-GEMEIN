@@ -47,8 +47,6 @@ constexpr int NSCENES = 5;
 bool isHQ();
 /* a bat toggle traced in light (HEXENKESSEL's): c its centre, size its scale (1: 40 x 54 units), position 0 the lever
  * up (or left), one of three variants */
-void toggleTraced(juce::Graphics &g, juce::Point<float> c, float size, int position, int positions, int variant, bool horizontal);
-void releaseToggles();
 /* the lamp's reflection: a long soft streak where a smooth sheet would mirror it, caught only by the coat's crowns */
 void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px);
 /* a few years of use: the coat polished round the knobs played most, grease where hands rest (never on the

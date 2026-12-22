@@ -71,14 +71,14 @@ juce_add_binary_data(SGData SOURCES
     fonts/FiraSans-SemiBold.ttf
     fonts/FiraSans-Bold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    common/toggle/toggle-dark.png)
 
 target_sources(SuperGemein PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
     src/Render.cpp
-    src/Toggle.cpp
     dsp/gemein.c
     dsp/params.c
     dsp/params_data.c

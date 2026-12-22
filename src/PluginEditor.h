@@ -15,6 +15,7 @@
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 #include "Art.h"
+#include "../common/SwtdToggle.h"
 
 juce::String sgValueText(int i, float v);
 
@@ -127,6 +128,7 @@ public:
     std::function<void(int)> spring;         /* (the octave switch: -1 or +1) */
     int sprung = 0;
 private:
+    juce::SharedResourcePointer<swtd::ToggleSheet> sheet;
     int current() const { return positions - 1 - juce::jlimit(0, positions - 1, (int)std::lround(value())); }
     void throwTo(int pos);
     int dragFrom = -1;                       /* (the position when the press began; -1: no drag) */
