@@ -10,6 +10,7 @@
 #include <functional>
 #include <thread>
 #include <vector>
+#include "../common/SwtdPicture.h"
 
 namespace sg_art {
 namespace {
@@ -120,7 +121,7 @@ juce::Image makeCoat(float sc)
                 }
         }
     /* and a slower, larger waviness under it (the coat flowed a little before it cured) */
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float lz = 0.5f, ln = std::sqrt(LX * LX + LY * LY + lz * lz);
     const float lx = LX / ln, ly = LY / ln, lzz = lz / ln, k = 0.9f;
@@ -211,7 +212,7 @@ void coatPatches(juce::Graphics &g, juce::Rectangle<float> r)
     auto &st = get();
     const float q = 0.25f;
     if (!st.patches.isValid() || st.patchesFor != r) {
-        Image im(Image::ARGB, jmax(1, (int)std::ceil(r.getWidth() * q)), jmax(1, (int)std::ceil(r.getHeight() * q)), true);
+        Image im = swtd::picture(Image::ARGB, jmax(1, (int)std::ceil(r.getWidth() * q)), jmax(1, (int)std::ceil(r.getHeight() * q)), true);
         Graphics pg(im);
         pg.addTransform(AffineTransform::translation(-r.getX(), -r.getY()).scaled(q));
         Random rnd(1923);
@@ -451,7 +452,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
         float scuff[3][4];
         for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) scuff[i][j] = vr.nextFloat();
         const int sd = seed;
-        Image img(Image::ARGB, jmax(1, W), jmax(1, W), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, W), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)W * 0.5f;
@@ -656,7 +657,7 @@ void faderCapBody(juce::Graphics &g, juce::Rectangle<float> cap, int seed, float
             return z;
         };
         auto hplain = [&](float x, float y) { return hf(x, y, nullptr); };
-        Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = pad + hh + Hp * VIEW_TAN;
@@ -759,7 +760,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, bool dark, bool dow
             float o = std::sqrt(jmax(qx, 0.0f) * jmax(qx, 0.0f) + jmax(qy, 0.0f) * jmax(qy, 0.0f));
             return o + jmin(jmax(qx, qy), 0.0f) - br;
         };
-        Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+        Image img = swtd::picture(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
         {
             Image::BitmapData bd(img, Image::BitmapData::writeOnly);
             const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;

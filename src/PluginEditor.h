@@ -16,6 +16,7 @@
 #include "SwtdWelcome.h"
 #include "Art.h"
 #include "../common/SwtdToggle.h"
+#include "../common/SwtdPicture.h"
 
 juce::String sgValueText(int i, float v);
 
@@ -146,6 +147,9 @@ public:
     void mouseUp(const juce::MouseEvent &) override;
     bool dark, down = false;
     int leds = 1;
+    /* whether its lamps look different from the last time asked (in 40 steps) */
+    bool looksNew() { const int k = (led1 ? (int)std::lround(led1() * 40.0f) : 0) + 1000 * (led2 ? (int)std::lround(led2() * 40.0f) : 0); const bool n = k != look; look = k; return n; }
+    int look = -1;
 };
 
 /* the window at the top left: the performance, what was touched last; a click (or right-click) lists every one */
@@ -356,5 +360,6 @@ private:
     swtd::HelpButton help { "super-gemein" };   /* (the manual, tooltips; its Ko-fi cup beside it) */
     swtd::ValueEntry values { this, tips };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SgEditor)
 };
