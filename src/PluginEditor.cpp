@@ -777,8 +777,10 @@ void Panel::presetMenu()
             vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
         m.addSubMenu("VCM (each voice its own character)", vm);
     }
+    proc.slideSet.addTo(m, 900200, true);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&display).withMinimumWidth(280), [this](int r) {
         if (r <= 0) return;
+        if (proc.slideSet.handle(r, 900200)) return;
         if (r == 900001) { pfio::open(proc.presetFolder()); return; }
         if (r == 900002) {
             auto *pr = &proc;
