@@ -5,6 +5,9 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+- The buttons are only drawn when their lamps change, not thirty times a second. <!-- no-announce -->
 
 ## 1.6
 - The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->

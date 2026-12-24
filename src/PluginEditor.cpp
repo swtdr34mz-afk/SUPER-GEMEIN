@@ -8,6 +8,7 @@
 #include "BinaryData.h"
 #include <cmath>
 #include <mutex>
+#include "../common/SwtdPicture.h"
 
 using namespace sg_ui;
 using juce::Colour;
@@ -840,7 +841,7 @@ Panel::Panel(SgProcessor &p) : proc(p)
     build();
     relocate();
     proc.keyboardState.addListener(this);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     /* (the "?" and the Ko-fi cup: the editor places them as a pair, centred under the tag - SgEditor::resized) */
     startTimerHz(30);
 }
@@ -2050,7 +2051,7 @@ void Panel::paint(juce::Graphics &g)
     float full = sharp.full(sc);
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), false);
+        background = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), false);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintFace(bg, full);
@@ -2144,7 +2145,7 @@ void Panel::timerCallback()
         }
     } else lastOn.store(-1);
     for (auto *c : controls) if (c->changed()) c->repaint();
-    for (auto *b : buttons) b->repaint();
+    for (auto *b : buttons) if (b->looksNew()) b->repaint();
     for (auto &o : owned)
         if (auto *l = dynamic_cast<Led *>(o.get())) {
             float v = juce::jlimit(0.0f, 1.0f, l->level());
