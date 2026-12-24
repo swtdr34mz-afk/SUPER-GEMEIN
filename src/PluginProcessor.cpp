@@ -263,7 +263,7 @@ void SgProcessor::handleMidi(const juce::MidiMessage &m)
         } else if (m.isChannelPressure()) {
             if (mpeNote[ch] >= 0) sg_poly_pressure(engine, mpeNote[ch], (float)m.getChannelPressureValue() / 127.0f);
         } else if (m.isController() && m.getControllerNumber() == 74) {
-            mpeSlide[ch] = (float)m.getControllerValue() / 127.0f;
+            mpeSlide[ch] = slideSet.map((float)m.getControllerValue() / 127.0f);   /* (as MPE SLIDE says) */
             if (mpeNote[ch] >= 0) sg_note_slide(engine, mpeNote[ch], mpeSlide[ch]);
         } else if (m.isController() && (m.getControllerNumber() == 120 || m.getControllerNumber() == 123)) sg_all_off(engine);
         return;
@@ -474,6 +474,7 @@ int SgProcessor::savePreset(const juce::String &name)
 void SgProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    slideSet.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
@@ -504,6 +505,7 @@ void SgProcessor::setStateInformation(const void *data, int size)
             seqEdit(m, SEQ_LOAD, 0, 0, &s);
         }
     auto mlState = juce::ValueTree::fromXml(*xml);
+    slideSet.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
 }

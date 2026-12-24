@@ -6,6 +6,7 @@
  * with the project and the user's presets). */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "../common/SwtdSlide.h"
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -16,6 +17,7 @@
 class SgProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MpeSlide slideSet;                     /* MPE slide: UP ONLY / AROUND KNOB / OFF, its depth (saved with the project) */
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     SgProcessor();
