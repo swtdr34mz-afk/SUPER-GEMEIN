@@ -6,6 +6,7 @@
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
 #include "BinaryData.h"
+#include <typeinfo>
 #include <cmath>
 #include <mutex>
 #include "../common/SwtdPicture.h"
@@ -106,6 +107,16 @@ void Control::end()
 {
     swtd::gestureEnd(panel.proc.param(index()));
     if (mirror) { int m = mirror(); if (m >= 0) swtd::gestureEnd(panel.proc.param(m)); }
+}
+/* where the areas of two controls of one kind lie on each other, each has the half that is its own */
+bool Control::hitTest(int x, int y)
+{
+    const auto p = juce::Point<int>(x, y) + getPosition();
+    const auto far2 = [&p](const juce::Component &c) { return c.getBounds().toFloat().getCentre().getDistanceSquaredFrom(p.toFloat()); };
+    if (auto *all = getParentComponent())
+        for (auto *c : all->getChildren())
+            if (c != this && c->isVisible() && c->getBounds().contains(p) && typeid(*c) == typeid(*this) && far2(*c) < far2(*this)) return false;
+    return true;
 }
 bool Control::changed()
 {

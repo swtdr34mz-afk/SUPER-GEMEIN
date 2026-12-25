@@ -52,6 +52,7 @@ public:
     void begin();
     void end();
     bool changed();
+    bool hitTest(int x, int y) override;     /* (the faders stand close: each takes the mouse up to the middle between two) */
     juce::String label;
     std::function<int()> target, mirror;
 protected:
