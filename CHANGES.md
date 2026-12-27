@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 2.1
 - VOICE LIMIT, from 1 to all 20 voices, for a computer that is short of power: click the display, the menu has it. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->
 
 ## 2.0
