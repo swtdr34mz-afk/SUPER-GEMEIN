@@ -18,7 +18,7 @@
 #include "../common/swtd_delay.h"
 
 #define PI_F 3.14159265f
-#define NV 20                    /* voices per layer (SINGLE: all of them; DUAL, SPLIT: ten) */
+#define NV SG_VOICES                    /* voices per layer (SINGLE: all of them; DUAL, SPLIT: ten) */
 #define NSUP 7                   /* DDS 1: the centroid and six sisters */
 #define NHELD 16
 #define WT_N 2048
@@ -362,6 +362,7 @@ typedef struct { uint8_t mask; int8_t note; } route_t;
 typedef struct { int src, dst; float *amt; } mxl_t;      /* an active matrix entry */
 
 struct sg {
+    int vlimit;                    /* VOICE LIMIT: never more voices than this at once (NV: no limit) */
     swtd_vcm_card_t vcm[2 * NV];   /* VCM: each voice (of both layers) its own small, fixed character */
     float vcm_amt;
     float sr, osr, nlpa;
@@ -516,6 +517,7 @@ sg_t *sg_new(float sr)
     for (int i = 0; i < SG_NPARAM; i++) { u->p[i] = sg_param_info(i)->def; u->ps[i] = u->p[i]; }
     for (int m = 0; m < 2; m++) { seq_empty(&u->layer[m].seq); u->layer[m].rec_step = -1; }
     sg_set_rate(u, sr);
+    u->vlimit = NV;
     swtd_vcm_make(u->vcm, 2 * NV, 1, swtd_vcm_seed("super gemein"), 0.0f);
     return u;
 }
@@ -620,7 +622,11 @@ static inline int binaural(const sg_t *u, int m) { return u->p[PP(m, MP_V_BIN)] 
 static int layer_nv(const sg_t *u, int m)
 {
     int n = keymode(u) == KM_SINGLE ? NV : NV / 2;
-    return binaural(u, m) ? n / 2 : n;
+    /* VOICE LIMIT: shared out between the layers; a key always sounds whole, whatever the limit */
+    int lim = keymode(u) == KM_SINGLE ? u->vlimit : m == 0 ? (u->vlimit + 1) / 2 : u->vlimit / 2;
+    if (n > lim) n = lim;
+    if (binaural(u, m)) n /= 2;
+    return n < 1 ? 1 : n;
 }
 
 static void voice_start(sg_t *u, int m, int idx, int note, float vel, int legato)
@@ -953,6 +959,14 @@ void sg_note_off(sg_t *u, int note)
         if (u->p[PP(m, MP_HOLD)] > 0.5f || u->layer[m].rec_step >= 0) continue;
         for (int i = 0; i < NV; i++) if (u->layer[m].v[i].gate) voice_stop(u, m, i);
     }
+}
+void sg_voice_limit(sg_t *u, int n)
+{
+    n = n < 1 ? 1 : n > NV ? NV : n;
+    if (n == u->vlimit) return;
+    u->vlimit = n;
+    for (int m = 0; m < 2; m++)                               /* (turned down while they sound: the voices above it let go) */
+        for (int i = layer_nv(u, m); i < NV; i++) if (u->layer[m].v[i].gate) voice_stop(u, m, i);
 }
 void sg_sustain(sg_t *u, int on)
 {

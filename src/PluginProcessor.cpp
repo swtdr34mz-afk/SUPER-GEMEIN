@@ -42,6 +42,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SgProcessor::createLayout()
     /* VCM (not part of a sound: the instrument's own voice cards, for every sound; 0 = off) */
     layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ "vcm", 1 }, "VCM", juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f,
                                                            juce::AudioParameterFloatAttributes().withLabel("%")));
+    /* VOICE LIMIT (not part of a sound: kept with the project; at the end of the list, so older projects and automation stay) */
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{ "voice_limit", 1 }, "Voice Limit", 1, SG_VOICES, SG_VOICES,
+                                                         juce::AudioParameterIntAttributes().withStringFromValueFunction(
+                                                             [](int v, int) { return v >= SG_VOICES ? juce::String("Off") : juce::String(v); })));
     return layout;
 }
 
@@ -307,6 +311,7 @@ void SgProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     }
     if (panicRequest.exchange(0)) sg_all_off(engine);
     if (auto *vcmp = apvts.getRawParameterValue("vcm")) sg_vcm(engine, vcmp->load() / 100.0f);   /* (VCM) */
+    sg_voice_limit(engine, (int)std::lround(apvts.getRawParameterValue("voice_limit")->load()));
     if (clearFx.exchange(0)) sg_clear_fx(engine);
     if (uiBendMoved.exchange(0)) { sg_bend(engine, uiBend.load()); sg_modwheel(engine, uiPush.load()); }
     sg_ribbon(engine, uiRibbonTouched.load(), uiRibbonPos.load());
