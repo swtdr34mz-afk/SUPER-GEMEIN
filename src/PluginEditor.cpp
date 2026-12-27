@@ -781,6 +781,13 @@ void Panel::presetMenu()
         q.addItem(10103, "ULTRA 4X", true, qv == 2);
         m.addSubMenu("QUALITY", q);
     }
+    {   /* VOICE LIMIT: the instrument's (kept with the project), not a sound's */
+        juce::PopupMenu vl;
+        const int cap = (int)std::lround(proc.apvts.getRawParameterValue("voice_limit")->load());
+        vl.addItem(900300 + SG_VOICES, "OFF (all 20 voices)", true, cap >= SG_VOICES);
+        for (int k = SG_VOICES - 1; k >= 1; k--) vl.addItem(900300 + k, juce::String(k) + (k == 1 ? " VOICE" : " VOICES"), true, cap == k);
+        m.addSubMenu("VOICE LIMIT (less CPU)", vl);
+    }
     {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
         juce::PopupMenu vm;
         const float vcur = proc.apvts.getRawParameterValue("vcm")->load();
@@ -796,6 +803,14 @@ void Panel::presetMenu()
         if (r == 900002) {
             auto *pr = &proc;
             pfio::choose(*this, pr->presetFolder(), ".gemein", "preset", [pr] { pr->loadUserPresets(); });
+            return;
+        }
+        if (r > 900300 && r <= 900300 + SG_VOICES) {
+            auto *q = proc.apvts.getParameter("voice_limit");
+            swtd::gestureBegin(q);
+            q->setValueNotifyingHost(q->convertTo0to1((float)(r - 900300)));
+            swtd::gestureEnd(q);
+            message("VOICE LIMIT " + q->getCurrentValueAsText().toUpperCase());
             return;
         }
         if (r >= 900100 && r <= 900104) {

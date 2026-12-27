@@ -177,6 +177,8 @@ void sg_modwheel(sg_t *u, float v);              /* the bender pushed up (TRIG):
 void sg_pressure(sg_t *u, float v);              /* channel aftertouch 0..1 */
 void sg_poly_pressure(sg_t *u, int note, float v);
 void sg_vcm(sg_t *u, float amount);              /* VCM, 0..1: each voice its own small, fixed character (0: off) */
+#define SG_VOICES 20
+void sg_voice_limit(sg_t *u, int n);             /* never more voices than n at once (SG_VOICES: no limit) */
 void sg_brightness(sg_t *u, float v);            /* CC 74: moves both cutoffs around their faders (0.5: none) */
 void sg_expression(sg_t *u, float v);            /* CC 11 / the EXPR pedal: the matrix's EXPR */
 void sg_ribbon(sg_t *u, int touched, float pos); /* the ribbon: touched, where (0..1) */

@@ -140,4 +140,5 @@ static const swtd::TipText kTips[] = {
     { "PLAY RIB HOLD", u8"The ribbon keeps its bend." },
     { "CHIMERA MPE", u8"MPE on the lower zone." },
     { "MPE", u8"MPE on the lower zone. Turns itself on when an MPE controller plays; the switch forces it on." },
+    { "VOICE LIMIT", u8"Never more voices than this at once: less CPU. Kept with your project, not with the sound." },
 };
