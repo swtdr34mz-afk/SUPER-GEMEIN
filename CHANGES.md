@@ -5,6 +5,7 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- The filter envelope now opens the filter all the way: with CUTOFF closed and the envelope amount at its end it used to stop short of the top. The lower half of the amount knob is as before, the upper half reaches further. Your projects and presets sound as they did. <!-- no-announce -->
 
 ## 2.1
 - VOICE LIMIT, from 1 to all 20 voices, for a computer that is short of power: click the display, the menu has it. Off as it comes, kept with your project and not with the sound. <!-- no-announce -->

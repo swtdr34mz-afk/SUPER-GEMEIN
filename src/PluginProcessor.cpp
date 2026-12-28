@@ -6,6 +6,11 @@
 #include "SwtdWelcome.h"
 #include <cmath>
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == SgProcessor::paramId(PU(MP_F_ENV)) || id == SgProcessor::paramId(PL(MP_F_ENV)); }
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String sgValueText(int i, float v)
@@ -419,6 +424,7 @@ void SgProcessor::keepLegacyBank()
         juce::XmlElement xml("GEMEINPRESET");
         xml.setAttribute("name", juce::String(SG_LEGACY[k].name));
         xml.setAttribute("version", 1);
+        swtd::reach::mark(xml);
         for (int i = 0; i < SG_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)v[(size_t)i]);
         for (int m = 0; m < 2; m++) {
             sg_seq_t q;
@@ -440,7 +446,7 @@ void SgProcessor::loadUserPresets()
     std::vector<float> def((size_t)SG_NPARAM);
     sg_preset_values(-1, def.data());
     for (auto &f : files)
-        if (auto xml = juce::XmlDocument::parse(f)) {
+        if (auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(f), ENV_REACH, isEnvAmount)) {
             if (!xml->hasTagName("GEMEINPRESET")) continue;
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
@@ -460,6 +466,7 @@ int SgProcessor::savePreset(const juce::String &name)
     juce::XmlElement xml("GEMEINPRESET");
     xml.setAttribute("name", clean);
     xml.setAttribute("version", 1);
+    swtd::reach::mark(xml);
     for (int i = 0; i < SG_NPARAM; i++) xml.setAttribute("p" + juce::String(i), (double)value(i));
     for (int m = 0; m < 2; m++) xml.setAttribute(m ? "seqLower" : "seqUpper", seqToText(seqShown(m)));
     auto folder = presetFolder();
@@ -487,12 +494,13 @@ void SgProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     for (int m = 0; m < 2; m++) xml->setAttribute(m ? "seqLower" : "seqUpper", seqToText(seqShown(m)));
+    swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, dest);
 }
 
 void SgProcessor::setStateInformation(const void *data, int size)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, size), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
     hostProgram = juce::jlimit(0, SG_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < SG_NPRESETS ? program : 0));
