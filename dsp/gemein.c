@@ -9,6 +9,7 @@
  * The sound, as the Super Gemini's: digital oscillators, clean and exact (their life comes from SUPER, the stereo
  * field and DRIFT, not from wobble), a warm analogue 4-pole that sings when driven, everything wide. */
 #include "swtd_vcm.h"
+#include "EnvReach.h"
 #include "gemein.h"
 #include "curves.h"
 #include <math.h>
@@ -1359,7 +1360,7 @@ static void voice_krate(sg_t *u, int m, voice_t *v, float bpm)
     int ktr = (int)pc[MP_KTRK];
     float kt = ktr == KT_ON ? 1.0f : ktr == KT_HALF ? 0.5f : 0.0f;
     K->fsrc = (int)pc[MP_F_SRC];
-    K->fenv = pd(p, dd, DD_FENV, MP_F_ENV) * 8.5f;
+    K->fenv = pd(p, dd, DD_FENV, MP_F_ENV) * 8.5f + swtd_reach_more(&ENV_REACH, p[MP_F_ENV]);
     float flfo = pd(p, dd, DD_FLFO1, MP_F_LFO1);
     K->flfo = flfo * flfo * 4.0f;
     K->fl2 = p[MP_L2_VCF] * p[MP_L2_VCF] * 5.0f;

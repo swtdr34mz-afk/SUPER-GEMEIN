@@ -4,6 +4,7 @@
  * own 0..1 (LPF 0.5 is 630 Hz, 0.6 1.26 kHz, 0.7 2.5 kHz, 0.78 4.4 kHz; the envelope times 0.25 about 10 ms, 0.4
  * 40 ms, 0.5 100 ms, 0.6 250 ms, 0.7 630 ms, 0.8 1.6 s, 0.9 4 s; a matrix amount of 0.5 is none). */
 #include "presets.h"
+#include "EnvReach.h"
 #include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -285,6 +286,9 @@ void sg_legacy_values(int i, float *out)
     if (i < 0 || i >= SG_NLEGACY) return;
     for (const sg_set_t *s = SG_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
     if (SG_LEGACY[i].set != S_INIT) humanize(i, out);
+    /* (made with the envelope's shorter reach: the same sound on the longer one) */
+    out[PU(MP_F_ENV)] = swtd_reach_upgrade(&ENV_REACH, out[PU(MP_F_ENV)]);
+    out[PL(MP_F_ENV)] = swtd_reach_upgrade(&ENV_REACH, out[PL(MP_F_ENV)]);
 }
 
 static int note_of(const char *t, int len)
