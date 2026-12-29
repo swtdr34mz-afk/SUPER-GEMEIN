@@ -823,7 +823,9 @@ void Panel::presetMenu()
             w->addTextEditor("name", proc.getProgramName(proc.currentPatch()));
             w->addButton("SAVE", 1, juce::KeyPress(juce::KeyPress::returnKey));
             w->addButton("CANCEL", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-            w->enterModalState(true, juce::ModalCallbackFunction::create([this, w](int res) {
+            juce::Component::SafePointer<juce::Component> open(this);
+            w->enterModalState(true, juce::ModalCallbackFunction::create([this, w, open](int res) {
+                if (open == nullptr) return;   /* (the window was closed while the dialog was open) */
                 if (res == 1) { int p = proc.savePreset(w->getTextEditorContents("name")); message(p >= 0 ? "SAVED" : "NOT SAVED"); }
             }), true);
             return;
