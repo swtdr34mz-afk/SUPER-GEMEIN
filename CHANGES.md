@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+- Fix: no note rings on forever any more. It happened when a key was struck again while the sustain pedal held it, or when a DAW sent a note-on twice
+- A key struck again while the pedal holds it now starts a new note
 
 ## 2.2
 - The filter envelope now opens the filter all the way: with CUTOFF closed and the envelope amount at its end it used to stop short of the top. The lower half of the amount knob is as before, the upper half reaches further. Your projects and presets sound as they did. <!-- no-announce -->

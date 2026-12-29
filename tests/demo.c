@@ -532,5 +532,49 @@ int main(void)
         check(sg_sounding(w) == all, "voice limit off again: all the voices are back");
         sg_free(w);
     }
+    /* no note rings on: struck again while the pedal holds it, struck twice with one note-off, a DAW's overlap, and
+     * keys and pedal at random - after the last key and the pedal are up there is silence, in every key mode */
+    {
+        static float nl[256], nr[256];
+        int worst = 0, kept = 1;
+        for (int km = 0; km < 3; km++)
+            for (int seed = 0; seed < 24; seed++) {
+                sg_t *w = sg_new(48000);
+                sg_param(w, P_KEYMODE, (float)km);
+                uint32_t rs = 77u + (uint32_t)seed * 7919u;
+                int down[128] = { 0 }, ped = 0;
+#define RND(k) ((int)((rs = rs * 1664525u + 1013904223u) >> 16) % (k))
+#define RUN(k) for (int i_ = 0; i_ < (k); i_++) sg_render(w, nl, nr, 256)
+                if (seed == 0) {                                /* the pedal, the same key three times */
+                    sg_sustain(w, 1);
+                    for (int k = 0; k < 3; k++) { sg_note_on(w, 60, 0.8f); RUN(40); sg_note_off(w, 60); RUN(40); }
+                    sg_sustain(w, 0);
+                } else if (seed == 1) {                         /* two note-ons, one note-off */
+                    sg_note_on(w, 60, 0.8f); sg_note_on(w, 60, 0.8f); RUN(60); sg_note_off(w, 60);
+                } else if (seed == 2) {                         /* the next chord's note-on just before the old note-off */
+                    sg_note_on(w, 60, 0.8f); RUN(60); sg_note_on(w, 60, 0.8f); sg_note_off(w, 60); RUN(200);
+                    if (sg_sounding(w) == 0) kept = 0;
+                    sg_note_off(w, 60);
+                } else {
+                    for (int k = 0; k < 120; k++) {
+                        const int n = 48 + RND(12), what = RND(10);
+                        if (what == 0) { ped = !ped; sg_sustain(w, ped); }
+                        else if (down[n]) { sg_note_off(w, n); down[n] = 0; }
+                        else { sg_note_on(w, n, 0.7f); down[n] = 1; }
+                        RUN(RND(12));
+                    }
+                    for (int n = 0; n < 128; n++) if (down[n]) { sg_note_off(w, n); RUN(3); }
+                    sg_sustain(w, 0);
+                }
+                RUN(1500);
+                const int left = sg_sounding(w);
+                if (left) { printf("  key mode %d, case %d: %d voices ring on\n", km, seed, left); worst++; }
+#undef RND
+#undef RUN
+                sg_free(w);
+            }
+        check(worst == 0, "every key and the pedal up: no note rings on");
+        check(kept, "a DAW's overlap: the new note stays when the old note-off comes");
+    }
     return fails ? 1 : 0;
 }
