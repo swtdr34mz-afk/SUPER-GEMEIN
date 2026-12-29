@@ -275,6 +275,8 @@ void SgProcessor::handleMidi(const juce::MidiMessage &m)
             mpeSlide[ch] = slideSet.map((float)m.getControllerValue() / 127.0f);   /* (as MPE SLIDE says) */
             if (mpeNote[ch] >= 0) sg_note_slide(engine, mpeNote[ch], mpeSlide[ch]);
         } else if (m.isController() && (m.getControllerNumber() == 120 || m.getControllerNumber() == 123)) sg_all_off(engine);
+        else if (m.isController() && m.getControllerNumber() == 64) sg_sustain(engine, m.getControllerValue() >= 64);
+        else if (m.isController() && m.getControllerNumber() == 121) sg_sustain(engine, 0);
         return;
     }
     if (m.isNoteOn()) sg_note_on(engine, m.getNoteNumber(), m.getFloatVelocity());
@@ -290,6 +292,7 @@ void SgProcessor::handleMidi(const juce::MidiMessage &m)
         else if (cc == 69) sg_freeze(engine, -1, v >= 64);               /* DELAY FREEZE */
         else if (cc == 74) sg_brightness(engine, (float)v / 127.0f);     /* (around the LPF fader: never holds it) */
         else if (cc == 120 || cc == 123) sg_all_off(engine);
+        else if (cc == 121) sg_sustain(engine, 0);                       /* (all controllers back: the pedal is up) */
     } else if (m.isAllNotesOff()) sg_all_off(engine);
 }
 

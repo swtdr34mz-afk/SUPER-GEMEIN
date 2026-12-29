@@ -376,6 +376,7 @@ struct sg {
     layer_t layer[2];
     route_t route[128];
     int keyn[128];                       /* how often a key is down: a DAW may start a note again before ending it */
+    uint32_t keyclock, keyagain[128];    /* the samples played, and when a key that was down came again */
     int sus, sustained[128];
     float bendv, mw, at, cc74, expr, pat[128];
     int rib_on;
@@ -916,15 +917,20 @@ static void arp_tick(sg_t *u, int m, float bpm)
 }
 
 /* --------------------------------------------------------------------------- the keys --- */
+static void release_key(sg_t *u, int note);
 void sg_note_on(sg_t *u, int note, float vel)
 {
     if (note < 0 || note > 127) return;
     if (vel <= 0.0f) { sg_note_off(u, note); return; }
+    if (u->route[note].mask && u->sustained[note]) {      /* let go, only the pedal holds it: struck again, a new note */
+        u->sustained[note] = 0;
+        release_key(u, note);
+    }
     if (u->route[note].mask) {
         /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old
            note-off): the key counts twice, and the old note-off later does not cut the new note */
         u->keyn[note]++;
-        u->sustained[note] = 0;
+        u->keyagain[note] = u->keyclock;
         return;
     }
     u->keyn[note] = 1;
@@ -949,7 +955,10 @@ static void release_key(sg_t *u, int note)
 void sg_note_off(sg_t *u, int note)
 {
     if (note < 0 || note > 127 || !u->route[note].mask) return;
-    if (u->keyn[note] > 1) { u->keyn[note]--; return; }
+    /* the old note-off, right behind the new note-on: the new note stays. Later it is the key itself let go, however
+       often it was struck (a note-on sent twice has one note-off: it must not ring on) */
+    if (u->keyn[note] > 1 && u->keyclock - u->keyagain[note] < 1024u) { u->keyn[note]--; return; }
+    u->keyn[note] = 1;
     if (u->sustained[note]) return;
     if (u->sus) { u->sustained[note] = 1; return; }
     release_key(u, note);
@@ -1680,6 +1689,7 @@ void sg_render(sg_t *u, float *outl, float *outr, int n)
 {
     float sr = u->sr;
     if (u->out_sr != sr) { swtd_out_init(&u->out, sr); u->out_sr = sr; }
+    u->keyclock += (uint32_t)n;
     float bpm = u->host_bpm > 0.0f ? u->host_bpm : uc_tempo(u->p[P_TEMPO]);
     build_lists(u);
     const int chim = u->p[P_CHIMERA] > 0.5f;
