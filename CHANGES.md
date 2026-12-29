@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 2.3
 - Fix: no note rings on forever any more. It happened when a key was struck again while the sustain pedal held it, or when a DAW sent a note-on twice
 - A key struck again while the pedal holds it now starts a new note
 
