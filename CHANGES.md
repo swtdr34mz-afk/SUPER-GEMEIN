@@ -5,6 +5,8 @@ alone: after the merge into main the release is made by itself (auto-release.yml
 and the website and the Discord post follow.
 
 ## Unreleased
+
+## 2.4
 - Fix: closing the window while the save dialog is open no longer crashes the DAW <!-- no-announce -->
 
 ## 2.3
